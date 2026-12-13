@@ -1,0 +1,8 @@
+/* The Followers multi-select, styled like the HOT Dropdown panel (Co-assignee). */
+.fc-picker { box-sizing: border-box; display: flex; flex-direction: column; width: 240px; max-height: 320px; border-radius: var(--radius8); background: var(--slateSurfaceWhite); box-shadow: inset 0 0 0 0.5px var(--slateBorderMild), 0 4px 12px var(--slateBorderLight); }
+.fc-picker__search { flex: none; padding: var(--spacing2) var(--spacing2) 0; }
+.fc-picker__list { display: flex; flex-direction: column; gap: 2px; padding: var(--spacing2); overflow-y: auto; }
+.fc-picker__row { display: flex; align-items: center; gap: var(--spacing2); min-height: 32px; padding: 0 var(--spacing2); border-radius: var(--radius6); cursor: pointer; }
+.fc-picker__row:hover { background: var(--slateSurfaceSubtle); }
+.fc-picker__name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--text-body-md-regular); color: var(--slateTextTitle); }
+.fc-picker__empty { margin: 0; padding: var(--spacing2); font: var(--text-body-sm-regular); color: var(--slateTextSubtle); }

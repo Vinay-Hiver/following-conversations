@@ -35,6 +35,8 @@ import { BellDot } from './BellDot'
 import { FollowIcon, UnfollowIcon } from './FollowIcons'
 import { ActivityGroup } from './ActivityRow'
 import { ConversationMenu } from './ConversationMenu'
+import { FollowersButton, FollowersField, RosterPlacementSwitch } from './FollowersRoster'
+import type { RosterPlacement, Teammate } from './FollowersRoster'
 import type { ThreadActivity } from './ActivityRow'
 import type { HomePerson } from './HomeRightPanel'
 import type { FollowerAlert } from './NotificationsPanel'
@@ -64,6 +66,24 @@ const emailThread = (c: HomeConversation, color: AvatarColor, inboxIndex = 0): E
 
 const FOLLOWING = 'following'
 const MY_WORK = 'my-work'
+/**
+ * Follow lives in the right panel's Followers field on every channel (tick yourself to follow). The eye in the conversation
+ * toolbar, and the toolbar roster placement, are switched off but kept: set this to true to bring the eye back.
+ */
+const SHOW_TOOLBAR_FOLLOW = false
+
+/** Teammates who can follow a conversation, and the shared inboxes each can access (by inbox key). Dwight has no Email access, Jim no chat channels. */
+const TEAMMATES: Teammate[] = [
+  { id: 'alex', name: 'Alex', color: 'violet', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'email01', 'voice'] },
+  { id: 'adam', name: 'Adam', color: 'orange', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'email01', 'voice'] },
+  { id: 'amy', name: 'Amy', color: 'green', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'email01', 'voice'] },
+  { id: 'jim', name: 'Jim Halpert', color: 'lightBlue', inboxes: ['slack', 'email01', 'voice'] },
+  { id: 'pam', name: 'Pam Beesly', color: 'red', inboxes: ['chat', 'whatsapp', 'sms', 'email01'] },
+  { id: 'dwight', name: 'Dwight Schrute', color: 'yellow', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'voice'] },
+]
+/** Teammates who already follow some conversations when the prototype starts. */
+const SEED_FOLLOWERS: Record<string, string[]> = { 'email-15': ['adam'], 'email-16': ['amy', 'jim'], 'chat-mine-0': ['pam'] }
+
 /** The signed-in user, and the people in the Assignee and Co-assignee lists. */
 const ME = 'alex'
 const NONE = 'none'
@@ -71,7 +91,7 @@ const people: HomePerson[] = [{ value: ME, label: 'Alex (you)', color: 'violet' 
 
 /** Prototype only: follows, statuses, unseen marks, alerts and activity are kept in the browser, so they survive a reload. */
 const STORE = 'following-conversations-v2'
-type Saved = Partial<{ followed: string[]; hasFollowed: boolean; statuses: Record<string, HomeStatus>; unseen: string[]; alerts: FollowerAlert[]; activity: Record<string, ThreadActivity[]> }>
+type Saved = Partial<{ followers: Record<string, string[]>; placement: RosterPlacement; followed: string[]; hasFollowed: boolean; statuses: Record<string, HomeStatus>; unseen: string[]; alerts: FollowerAlert[]; activity: Record<string, ThreadActivity[]> }>
 const loadSaved = (): Saved => { try { return JSON.parse(window.localStorage.getItem(STORE) ?? '{}') as Saved } catch { return {} } }
 const statusIcon: Record<HomeStatus, IconName> = { open: 'openstatus', pending: 'pendingstatus', closed: 'closedstatus' }
 const statusLabel: Record<HomeStatus, string> = { open: 'Open', pending: 'Pending', closed: 'Closed' }
@@ -118,6 +138,9 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [statuses, setStatuses] = useState<Record<string, HomeStatus>>(() => ({ ...Object.fromEntries(inboxes.flatMap((i) => i.conversations.map((c) => [c.id, c.status ?? 'open']))), ...saved.statuses }))
   // Conversations the signed-in user follows, newest follow first. The Following tab shows after the first follow and stays.
   const [followed, setFollowed] = useState<string[]>(saved.followed ?? [])
+  // Teammates following each conversation besides you (your own follow is `followed`), and where the roster shows.
+  const [teamFollowers, setTeamFollowers] = useState<Record<string, string[]>>(saved.followers ?? SEED_FOLLOWERS)
+  const [placement, setPlacement] = useState<RosterPlacement>(saved.placement ?? 'toolbar')
   const [hasFollowed, setHasFollowed] = useState(saved.hasFollowed ?? false)
   // Followed conversations with activity the follower hasn't seen yet. Each counts once, however many messages arrived. Opening it clears it.
   const [unseen, setUnseen] = useState<string[]>(saved.unseen ?? [])
@@ -190,8 +213,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Opening a conversation clears its unseen mark.
   useEffect(() => { if (selected) setUnseen((p) => (p.includes(selected) ? p.filter((x) => x !== selected) : p)) }, [selected])
   useEffect(() => {
-    try { window.localStorage.setItem(STORE, JSON.stringify({ followed, hasFollowed, statuses, unseen, alerts, activity })) } catch { /* storage unavailable */ }
-  }, [followed, hasFollowed, statuses, unseen, alerts, activity])
+    try { window.localStorage.setItem(STORE, JSON.stringify({ followers: teamFollowers, placement, followed, hasFollowed, statuses, unseen, alerts, activity })) } catch { /* storage unavailable */ }
+  }, [teamFollowers, placement, followed, hasFollowed, statuses, unseen, alerts, activity])
   const findConv = (id: string) => inboxes.flatMap((i) => i.conversations.map((c) => ({ inbox: i, conv: c }))).find((e) => e.conv.id === id)
   /** Changes a status. `by` is who changed it; leave it out for the signed-in user, whose own changes never alert them. */
   const changeStatus = (id: string, next: HomeStatus, by?: string) => {
@@ -308,17 +331,38 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     : inbox ? withLatest(inView(inbox, currentView?.view.label).map(toListItem), latestFor) : []
   const color = avatarColors[Math.max(selectedIndex, 0) % avatarColors.length]
 
+  // The follower roster of the open conversation: you first when you follow, then teammates in the order they were added.
+  const rosterProps = selected && inbox ? {
+    followers: [...(followed.includes(selected) ? [ME] : []), ...(teamFollowers[selected] ?? [])],
+    me: ME,
+    teammates: TEAMMATES,
+    inboxKey: keyOf(inbox),
+    onAdd: (id: string) => {
+      if (id === ME) { toggleFollow(selected, true); return }
+      setTeamFollowers((p) => ({ ...p, [selected]: [...(p[selected] ?? []), id] }))
+      log(selected, 'follow', 'team', `You added ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
+    },
+    onRemove: (id: string) => {
+      if (id === ME) { toggleFollow(selected, false); return }
+      setTeamFollowers((p) => ({ ...p, [selected]: (p[selected] ?? []).filter((x) => x !== id) }))
+      log(selected, 'follow', 'team', `You removed ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
+    },
+  } : null
   // The eye (Follow / Unfollow) in a conversation's top bar, with its error mark when a request fails.
-  const followControls = (placement: 'top' | 'bottom') => selected ? (
+  const followControls = (tip: 'top' | 'bottom') => selected ? (
                   <>
-                    <Tooltip content={followed.includes(selected) ? 'Unfollow' : 'Follow'} placement={placement} portal>
+                    {/* The eye, with the follower count right beside it (toolbar placement): the eye follows or unfollows, the number opens the roster. */}
+                    <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                    <Tooltip content={followed.includes(selected) ? 'Unfollow' : 'Follow'} placement={tip} portal>
                       <Button iconOnly variant={followed.includes(selected) ? 'secondary-filled' : 'ghost'} size="xs" disabled={followBusy === selected} aria-label={followed.includes(selected) ? 'Unfollow' : 'Follow'} aria-pressed={followed.includes(selected)} onClick={() => toggleFollow(selected, !followed.includes(selected))}>
                         {followed.includes(selected) ? <UnfollowIcon /> : <FollowIcon />}
                       </Button>
                     </Tooltip>
+                    {placement === 'toolbar' && rosterProps && <FollowersButton {...rosterProps} tooltipPlacement={tip} />}
+                    </span>
                     {followError?.id === selected && (
                       // No separate Retry: the eye button stays enabled and is the retry.
-                      <Tooltip content={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} placement={placement} portal>
+                      <Tooltip content={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} placement={tip} portal>
                         <span role="alert" aria-label={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} style={{ display: 'inline-flex', color: 'var(--errorTextBody)' }}><Icon name="alerttriangle" size={16} /></span>
                       </Tooltip>
                     )}
@@ -348,6 +392,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
           status={(selected && statuses[selected]) || 'open'}
           onStatusChange={(s) => selected && changeStatus(selected, s)}
           people={people}
+          followers={(!SHOW_TOOLBAR_FOLLOW || placement === 'panel') && rosterProps ? <FollowersField {...rosterProps} /> : undefined}
           assignee={selected ? assigneeOf(selected) : 'adam'}
           onAssigneeChange={(v) => selected && setAssignees((p) => ({ ...p, [selected]: v }))}
           coAssigneeValue={selected ? coAssigneeOf(selected) : NONE}
@@ -382,7 +427,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 'var(--spacing2)', maxWidth: 520, padding: '0 var(--spacing4)' }}>
                   <span aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, marginBottom: 'var(--spacing4)', borderRadius: '50%', background: 'var(--slateSurfaceDisabled)', color: 'var(--slateTextBody)' }}><Eye size={24} strokeWidth={2} /></span>
                   <h2 className="text-body-lg-semibold" style={{ margin: 0, color: 'var(--slateTextTitle)' }}>No followed conversations</h2>
-                  <p className="text-body-md-regular" style={{ margin: 0, color: 'var(--slateTextSubtle)' }}>Conversations you follow show here while they're open or pending. Use the eye in a conversation to follow it.</p>
+                  <p className="text-body-md-regular" style={{ margin: 0, color: 'var(--slateTextSubtle)' }}>Conversations you follow show here while they're open or pending. To follow one, add yourself under Followers in its right panel.</p>
                 </div>
               )
               : <EmptyState icon="email" title="Nothing in My Work" description="Conversations assigned or co-assigned to you show here." />}
@@ -413,7 +458,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 inboxEmail={`${inbox.label.toLowerCase().replace(/\s+/g, '')}@acme.com`}
                 messages={emailThreads[selected] ?? []}
                 after={rowsAfter(selected, (emailThreads[selected] ?? []).map((m) => m.id))}
-                actions={followControls('top')}
+                actions={SHOW_TOOLBAR_FOLLOW ? followControls('top') : undefined}
                 onSend={(text) => {
                   const id = selected
                   setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { ...agentEmail(text), email: agentAddress.alex }] }))
@@ -426,7 +471,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 key={selected}
                 name={selectedConv.name}
                 channelName={selectedConv.slackChannel ?? 'support'}
-                actions={<>{followControls('bottom')}<ConversationMenu /></>}
+                actions={<>{SHOW_TOOLBAR_FOLLOW && followControls('bottom')}<ConversationMenu /></>}
                 avatarColor={color}
                 items={slackThreads[selected] ?? []}
                 after={rowsAfter(selected, (slackThreads[selected] ?? []).map((m) => m.id))}
@@ -445,7 +490,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 key={selected}
                 channel={channel}
                 name={selectedConv.name}
-                actions={<>{followControls('bottom')}<ConversationMenu /></>}
+                actions={<>{SHOW_TOOLBAR_FOLLOW && followControls('bottom')}<ConversationMenu /></>}
                 avatarColor={color}
                 items={threads[selected] ?? []}
                 after={rowsAfter(selected, (threads[selected] ?? []).filter((m) => m.kind === 'message').map((m) => m.id))}
@@ -460,6 +505,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
           </div>
         )}
       </PageLayout>
+      {SHOW_TOOLBAR_FOLLOW && <RosterPlacementSwitch value={placement} onChange={setPlacement} />}
       <BellDot show={alerts.some((a) => { const e = findConv(a.convId); return !a.read && (!e || !revoked.includes(keyOf(e.inbox))) })} />
       {bellOpen && <NotificationsPanel alerts={alerts.filter((a) => { const e = findConv(a.convId); return !e || !revoked.includes(keyOf(e.inbox)) })} onOpen={openAlert} onToggleRead={(t) => setAlerts((prev) => prev.map((x) => (x.id === t.id ? { ...x, read: !x.read } : x)))} onMarkAllRead={() => setAlerts((prev) => prev.map((a) => ({ ...a, read: true })))} onClose={() => { closeBell(); setNavValue('conversations') }} />}
     </div>

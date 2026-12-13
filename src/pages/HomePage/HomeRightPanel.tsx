@@ -73,6 +73,8 @@ export type HomeRightPanelProps = {
   /** Opens this email's copy in another inbox, by the inbox's name. */
   onOpenInbox?: (inbox: string) => void
   people: HomePerson[]
+  /** The follower roster, shown as a Followers row right under Co-assignee. Leave out to hide it. */
+  followers?: React.ReactNode
   assignee: string
   onAssigneeChange: (value: string) => void
   coAssigneeValue: string
@@ -80,7 +82,7 @@ export type HomeRightPanelProps = {
 }
 
 /** The right panel of the Home page: the inbox, Follow (shared email), Assignee, Status, Tags, then Contact, Account, Related and Custom fields. */
-export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, status, onStatusChange, following, onFollowChange, followBusy, followError, otherInboxes, onRemoveFromInbox, onOpenInbox, people, assignee, onAssigneeChange, coAssigneeValue, onCoAssigneeChange }: HomeRightPanelProps) {
+export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, status, onStatusChange, following, onFollowChange, followBusy, followError, otherInboxes, onRemoveFromInbox, onOpenInbox, people, followers, assignee, onAssigneeChange, coAssigneeValue, onCoAssigneeChange }: HomeRightPanelProps) {
   return (
     <RightPanel aria-label="Details" tabs={[{ id: 'shared-inbox', label: 'Shared Inbox', icon: 'sminbox' }]} customizeWidgets>
       <RightPanelTop title={otherInboxes?.length ? '' : inboxName}>
@@ -101,6 +103,7 @@ export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, s
         )}
         <AssigneeField people={people} value={assignee} onChange={onAssigneeChange} />
         {coAssignee && <CoAssigneeField people={people} value={coAssigneeValue} onChange={onCoAssigneeChange} />}
+        {followers}
         <StatusField value={status} onChange={onStatusChange} />
         <Row icon="tag" label="Tags">
           <Tag color="violet" onRemove={() => {}} removeLabel="Remove Finance">Finance</Tag>
