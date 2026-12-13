@@ -6,8 +6,8 @@ import { Tag } from '../../components/Tag'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/iconData'
 import type { AvatarColor } from '../../components/Avatar'
-import { ActivityNotes, AssigneeField, CoAssigneeField, CustomFieldsList, RightPanel, RightPanelSection, RightPanelTop, StatusField } from '../../patterns/RightPanel'
-import type { ActivityEvent, CustomFieldValue } from '../../patterns/RightPanel'
+import { AssigneeField, CoAssigneeField, CustomFieldsList, RightPanel, RightPanelSection, RightPanelTop, StatusField } from '../../patterns/RightPanel'
+import type { CustomFieldValue } from '../../patterns/RightPanel'
 import type { HomeStatus } from './homeData'
 
 /** A person in the Assignee and Co-assignee lists. */
@@ -77,12 +77,10 @@ export type HomeRightPanelProps = {
   onAssigneeChange: (value: string) => void
   coAssigneeValue: string
   onCoAssigneeChange: (value: string) => void
-  /** Internal activity on this inbox copy (Follow, Unfollow, status changes), newest first. */
-  activity?: ActivityEvent[]
 }
 
 /** The right panel of the Home page: the inbox, Follow (shared email), Assignee, Status, Tags, then Contact, Account, Related and Custom fields. */
-export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, status, onStatusChange, following, onFollowChange, followBusy, followError, otherInboxes, onRemoveFromInbox, onOpenInbox, people, assignee, onAssigneeChange, coAssigneeValue, onCoAssigneeChange, activity = [] }: HomeRightPanelProps) {
+export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, status, onStatusChange, following, onFollowChange, followBusy, followError, otherInboxes, onRemoveFromInbox, onOpenInbox, people, assignee, onAssigneeChange, coAssigneeValue, onCoAssigneeChange }: HomeRightPanelProps) {
   return (
     <RightPanel aria-label="Details" tabs={[{ id: 'shared-inbox', label: 'Shared Inbox', icon: 'sminbox' }]} customizeWidgets>
       <RightPanelTop title={otherInboxes?.length ? '' : inboxName}>
@@ -108,10 +106,6 @@ export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, s
           <Tag color="violet" onRemove={() => {}} removeLabel="Remove Finance">Finance</Tag>
         </Row>
       </RightPanelTop>
-
-      <RightPanelSection id="activity" title="Activity & Notes" icon="note" defaultExpanded>
-        <ActivityNotes days={activity.length ? [{ day: 'Today', events: activity }] : []} />
-      </RightPanelSection>
 
       <RightPanelSection id="contact" title="Contact" icon="contact" defaultExpanded>
         <Row icon="user" label="Name">{contact?.name ?? ''}</Row>

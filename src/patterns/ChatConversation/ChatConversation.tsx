@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import type { HTMLAttributes } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
+import type { HTMLAttributes, ReactNode } from 'react'
 import { Avatar } from '../../components/Avatar'
 import type { AvatarColor } from '../../components/Avatar'
 import { ChatMessage } from '../../components/ChatMessage'
@@ -24,10 +24,14 @@ export type ChatConversationProps = Omit<HTMLAttributes<HTMLDivElement>, 'childr
   items: ChatThreadItem[]
   /** Called with the text when the agent sends a reply. */
   onSend?: (text: string) => void
+  /** Buttons at the right end of the top bar, for example Follow and the ⋮ menu. */
+  actions?: ReactNode
+  /** Rows shown right after a message, by message id. For example activity rows ("Adam reopened this conversation"). */
+  after?: Record<string, ReactNode>
 }
 
 /** The Chat, SMS and WhatsApp conversation: a top bar with the customer, the thread of messages, and the reply box (Figma "overall-view" 3278:5166). */
-export function ChatConversation({ channel = 'chat', name, avatarColor = 'violet', items, onSend, className, ...rest }: ChatConversationProps) {
+export function ChatConversation({ channel = 'chat', name, avatarColor = 'violet', items, onSend, after, actions, className, ...rest }: ChatConversationProps) {
   const thread = useRef<HTMLDivElement>(null)
   // Keep the newest message in view.
   useEffect(() => {
@@ -40,11 +44,15 @@ export function ChatConversation({ channel = 'chat', name, avatarColor = 'violet
       <header className="hot-chat-conv__top">
         <Avatar initial={name} color={avatarColor} />
         <h2 className="hot-chat-conv__name">{name}</h2>
+        {actions && <div style={{ display: 'flex', flex: 'none', alignItems: 'center', gap: 'var(--spacing2)' }}>{actions}</div>}
       </header>
       <div className="hot-chat-conv__thread" ref={thread}>
         {items.map((item) =>
           item.kind === 'message' ? (
-            <ChatMessage key={item.id} channel={channel} from={item.from} text={item.text} time={item.time} agentName={item.agentName} status={channel === 'whatsapp' ? item.status : undefined} className="hot-chat-conv__message" />
+            <Fragment key={item.id}>
+              <ChatMessage channel={channel} from={item.from} text={item.text} time={item.time} agentName={item.agentName} status={channel === 'whatsapp' ? item.status : undefined} className="hot-chat-conv__message" />
+              {after?.[item.id]}
+            </Fragment>
           ) : (
             <div key={item.id} className="hot-chat-conv__activity">
               <Icon name={item.icon ?? 'assigned'} size={14} />

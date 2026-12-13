@@ -1,0 +1,11 @@
+/* Activity between two messages: rows 6px apart, the group 12px from the messages around it. */
+.fc-activity { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--spacing15); padding: var(--spacing1) var(--spacing3); }
+.fc-activity__row { display: flex; align-items: center; gap: var(--spacing2); min-height: var(--spacing6); color: var(--slateTextBody); }
+.fc-activity__row > svg { flex: none; }
+.fc-activity__row p { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--text-body-sm-regular); color: var(--slateTextBody); }
+.fc-activity__time { flex: none; font: var(--text-body-sm-regular); color: var(--slateTextSubtle); white-space: nowrap; opacity: 0; transition: opacity 120ms ease; }
+.fc-activity__row:hover .fc-activity__time { opacity: 1; }
+.fc-activity__row--summary p { flex: 0 1 auto; }
+.fc-activity__more { flex: none; align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer; font: var(--text-body-sm-regular); white-space: nowrap; color: var(--primaryBorderDefault); }
+.fc-activity__more:hover { text-decoration: underline; }
+.fc-activity__row--summary .fc-activity__more { align-self: center; }

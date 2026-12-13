@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { AvatarColor } from '../../components/Avatar'
 import type { ConversationChannel } from '../../components/ConversationCard'
 import type { IconName } from '../../icons/iconData'
@@ -32,8 +33,9 @@ import { HomeRightPanel } from './HomeRightPanel'
 import { NotificationsPanel } from './NotificationsPanel'
 import { BellDot } from './BellDot'
 import { FollowIcon, UnfollowIcon } from './FollowIcons'
-import type { SimulatedEvent } from './NotificationSimulator'
-import type { ActivityEvent } from '../../patterns/RightPanel'
+import { ActivityGroup } from './ActivityRow'
+import { ConversationMenu } from './ConversationMenu'
+import type { ThreadActivity } from './ActivityRow'
 import type { HomePerson } from './HomeRightPanel'
 import type { FollowerAlert } from './NotificationsPanel'
 import { homeData } from './homeData'
@@ -66,14 +68,10 @@ const MY_WORK = 'my-work'
 const ME = 'alex'
 const NONE = 'none'
 const people: HomePerson[] = [{ value: ME, label: 'Alex (you)', color: 'violet' }, { value: 'adam', label: 'Adam', color: 'orange' }, { value: 'amy', label: 'Amy', color: 'green' }]
-/** Prototype only: the PRD's edge cases, played with keyboard shortcuts (see the shortcuts below). */
-type ScenarioEvent = 'co-assign-me' | 'co-assign-ends' | 'assign-me' | 'unassign-me' | 'lose-access' | 'restore-access' | 'fail-next'
-/** Prototype only: the teammate who changes a conversation in the simulator. */
-const TEAMMATE = 'Adam'
 
-/** Prototype only: follows, statuses, unseen marks, alerts and activity are kept in the browser, so they survive a reload. Shift+X clears them. */
-const STORE = 'following-conversations-v1'
-type Saved = Partial<{ followed: string[]; hasFollowed: boolean; statuses: Record<string, HomeStatus>; unseen: string[]; alerts: FollowerAlert[]; activity: Record<string, ActivityEvent[]> }>
+/** Prototype only: follows, statuses, unseen marks, alerts and activity are kept in the browser, so they survive a reload. */
+const STORE = 'following-conversations-v2'
+type Saved = Partial<{ followed: string[]; hasFollowed: boolean; statuses: Record<string, HomeStatus>; unseen: string[]; alerts: FollowerAlert[]; activity: Record<string, ThreadActivity[]> }>
 const loadSaved = (): Saved => { try { return JSON.parse(window.localStorage.getItem(STORE) ?? '{}') as Saved } catch { return {} } }
 const statusIcon: Record<HomeStatus, IconName> = { open: 'openstatus', pending: 'pendingstatus', closed: 'closedstatus' }
 const statusLabel: Record<HomeStatus, string> = { open: 'Open', pending: 'Pending', closed: 'Closed' }
@@ -123,9 +121,21 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [hasFollowed, setHasFollowed] = useState(saved.hasFollowed ?? false)
   // Followed conversations with activity the follower hasn't seen yet. Each counts once, however many messages arrived. Opening it clears it.
   const [unseen, setUnseen] = useState<string[]>(saved.unseen ?? [])
-  // Internal activity on each inbox copy: Follow, Unfollow and status changes, newest first.
-  const [activity, setActivity] = useState<Record<string, ActivityEvent[]>>(saved.activity ?? {})
-  const log = (id: string, icon: IconName, text: string) => setActivity((p) => ({ ...p, [id]: [{ icon, text, time: nowLabel() }, ...(p[id] ?? [])] }))
+  // Internal activity on each inbox copy (Follow, Unfollow, status changes), oldest first. It shows inside the thread, after the message it followed.
+  const [activity, setActivity] = useState<Record<string, ThreadActivity[]>>(saved.activity ?? {})
+  const messageCount = (id: string) => emailThreads[id]?.length ?? slackThreads[id]?.length ?? threads[id]?.filter((m) => m.kind === 'message').length ?? 0
+  const log = (id: string, kind: ThreadActivity['kind'], icon: IconName, text: string) => setActivity((p) => ({ ...p, [id]: [...(p[id] ?? []), { id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, kind, icon, text, time: nowLabel(), after: messageCount(id) }] }))
+  // The activity after each message, by message id, as one group per message (a row logged before any message sits after the first).
+  const rowsAfter = (id: string, messageIds: string[]) => {
+    const groups: Record<string, ThreadActivity[]> = {}
+    for (const ev of activity[id] ?? []) {
+      const mid = messageIds[Math.min(Math.max(ev.after, 1), messageIds.length) - 1]
+      if (mid) (groups[mid] ??= []).push(ev)
+    }
+    const out: Record<string, ReactNode> = {}
+    for (const [mid, rows] of Object.entries(groups)) out[mid] = <ActivityGroup rows={rows} />
+    return out
+  }
   const setFollow = (id: string, on: boolean) => {
     setFollowed((prev) => (on ? (prev.includes(id) ? prev : [id, ...prev]) : prev.filter((x) => x !== id)))
     if (on) setHasFollowed(true)
@@ -135,8 +145,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [coAssignees, setCoAssignees] = useState<Record<string, string>>({})
   const startAssignee = useMemo(() => Object.fromEntries(inboxes.flatMap((i) => i.conversations.map((c) => [c.id, c.assignee ?? 'adam']))), [inboxes])
   const assigneeOf = (id: string) => assignees[id] ?? startAssignee[id] ?? 'adam'
-  // The conversations a view lists: Mine is yours, Unassigned has no owner. Team and Tickets are empty in this prototype.
-  const inView = (inbox: HomeInbox, viewLabel?: string) => inbox.conversations.filter((c) => viewLabel === 'Mine' ? assigneeOf(c.id) === ME : viewLabel === 'Unassigned' ? assigneeOf(c.id) === NONE : viewLabel === 'Team' || viewLabel === 'Tickets' ? false : true)
+  // The conversations a view lists: Mine is yours, Unassigned has no owner. Every other view is empty in this prototype.
+  const inView = (inbox: HomeInbox, viewLabel?: string) => inbox.conversations.filter((c) => viewLabel === 'Mine' ? assigneeOf(c.id) === ME : viewLabel === 'Unassigned' ? assigneeOf(c.id) === NONE : false)
   const coAssigneeOf = (id: string) => coAssignees[id] ?? NONE
   // Inboxes the signed-in user has lost access to. Following never grants access.
   const [revoked, setRevoked] = useState<string[]>([])
@@ -158,7 +168,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
       setFollowBusy(null)
       if (fails) { setFailNext(false); setFollowError({ id, on }); return }
       // Only a real change is logged; a repeat that changes nothing adds no entry.
-      if (live.current.followed.includes(id) !== on) log(id, 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation')
+      if (live.current.followed.includes(id) !== on) log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation')
       if (!on) setUnseen((p) => p.filter((x) => x !== id))
       setFollow(id, on)
       if (fromFollowing) setSelected(next)
@@ -189,7 +199,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     if (prev === next) return
     live.current = { ...live.current, statuses: { ...live.current.statuses, [id]: next } }
     setStatuses((p) => ({ ...p, [id]: next }))
-    log(id, statusIcon[next], `${by ? (by === 'a customer reply' ? 'A customer reply' : by) : 'You'} ${prev === 'closed' ? 'reopened this conversation' : `changed the status to ${statusLabel[next]}`}`)
+    log(id, 'status', statusIcon[next], `${by ? (by === 'a customer reply' ? 'A customer reply' : by) : 'You'} ${prev === 'closed' ? 'reopened this conversation' : `changed the status to ${statusLabel[next]}`}`)
     if (!by || !live.current.followed.includes(id)) return
     const kind = next === 'closed' ? 'closed' : prev === 'closed' ? 'reopened' : null
     // A reopened conversation comes back to the top of Following, unseen, even with no new message.
@@ -207,92 +217,6 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const customerReplied = (id: string) => { if ((live.current.statuses[id] ?? 'open') === 'closed') changeStatus(id, 'open', 'a customer reply') }
   // A new customer message: unseen for a follower (once), and it reopens a closed conversation.
   const customerMessage = (id: string) => { markUnseen(id); customerReplied(id) }
-  const addCustomerEmail = (id: string, conv: HomeConversation) => {
-    const address = customerAddress(conv)
-    setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { id: `customer-${Date.now()}`, email: address, avatarColor: prev[id]?.find((m) => m.email === address)?.avatarColor ?? 'violet', time: nowLabel(), body: 'Hi,\n\nJust following up on this. Is there an update?' }] }))
-  }
-  // Prototype only: play a follower event on the open conversation (see target).
-  // Prototype only: the conversation a played event lands on. The open email conversation if there is one, else the newest you follow, else the first email.
-  // Notifications need a follower, so they follow it first; Scenarios leave Follow as it is.
-  const target = (follow: boolean) => {
-    const emailIds = accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.map((c) => c.id))
-    const f = live.current.followed.filter((x) => emailIds.includes(x))
-    const id = selected && emailIds.includes(selected) ? selected : f[0] ?? emailIds[0]
-    const entry = id ? findConv(id) : undefined
-    if (!entry) return undefined
-    if (follow && !f.includes(id)) { live.current = { ...live.current, followed: [id, ...live.current.followed] }; setFollow(id, true) }
-    return { id, entry }
-  }
-  const playEvent = (event: SimulatedEvent) => {
-    const t = target(true)
-    if (!t) return
-    const { id, entry } = t
-    const status = () => live.current.statuses[id] ?? 'open'
-    const customerReply = () => addCustomerEmail(id, entry.conv)
-    // Set up the starting status quietly (no alert), then make the change as someone else.
-    if (event === 'teammate-closes') { if (status() === 'closed') changeStatus(id, 'open'); changeStatus(id, 'closed', TEAMMATE) }
-    if (event === 'teammate-reopens') { if (status() !== 'closed') changeStatus(id, 'closed'); changeStatus(id, 'open', TEAMMATE) }
-    if (event === 'customer-reopens') { if (status() !== 'closed') changeStatus(id, 'closed'); customerReply(); customerMessage(id) }
-    if (event === 'teammate-pending') { if (status() !== 'open') changeStatus(id, 'open'); changeStatus(id, 'pending', TEAMMATE) }
-    if (event === 'customer-replies-open') { if (status() === 'closed') changeStatus(id, 'open'); customerReply(); customerMessage(id) }
-  }
-  // Prototype only: the PRD's edge cases.
-  const playScenario = (event: ScenarioEvent) => {
-    if (event === 'fail-next') { setFailNext(true); return }
-    if (event === 'restore-access') { setRevoked([]); return }
-    const t = target(false)
-    if (!t) return
-    const { id, entry } = t
-    if (event === 'co-assign-me') setCoAssignees((p) => ({ ...p, [id]: ME }))
-    if (event === 'co-assign-ends') setCoAssignees((p) => ({ ...p, [id]: NONE }))
-    if (event === 'assign-me') setAssignees((p) => ({ ...p, [id]: ME }))
-    if (event === 'unassign-me') setAssignees((p) => ({ ...p, [id]: 'adam' }))
-    if (event === 'lose-access') {
-      setRevoked((p) => [...p, keyOf(entry.inbox)])
-      // Losing access ends the follows in that inbox; getting access back needs a fresh Follow.
-      const lost = entry.inbox.conversations.map((c) => c.id)
-      live.current = { ...live.current, followed: live.current.followed.filter((x) => !lost.includes(x)) }
-      setFollowed((p) => p.filter((x) => !lost.includes(x)))
-      setUnseen((p) => p.filter((x) => !lost.includes(x)))
-      // Stay on the conversation, like an old link: it now shows that you have no access.
-      setView(FOLLOWING)
-      setSelected(id)
-    }
-  }
-  /**
-   * Prototype only: hidden demo shortcuts (Shift + key, not while typing).
-   * C: Adam closes the open conversation (it is followed first). R: Adam reopens the last closed one you follow.
-   * M: the customer writes on a followed conversation that isn't open. P: Adam sets the open one to Pending.
-   * L / A: lose / restore access to the open conversation's inbox. F: the next Follow fails. X: reset the demo.
-   */
-  const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {})
-  shortcuts.current = (e) => {
-    const t = e.target as HTMLElement | null
-    if (!e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return
-    const key = e.key.toLowerCase()
-    const reachable = (id: string) => { const en = findConv(id); return !!en && !live.current.revoked.includes(keyOf(en.inbox)) }
-    if (key === 'c') playEvent('teammate-closes')
-    else if (key === 'p') playEvent('teammate-pending')
-    else if (key === 'r') {
-      const id = live.current.followed.find((x) => reachable(x) && live.current.statuses[x] === 'closed')
-      if (id) changeStatus(id, 'open', TEAMMATE)
-    } else if (key === 'm') {
-      const ids = live.current.followed.filter((x) => reachable(x) && x !== live.current.selected)
-      const id = ids[ids.length - 1]
-      const en = id ? findConv(id) : undefined
-      if (id && en) { addCustomerEmail(id, en.conv); customerMessage(id) }
-    } else if (key === 'l') playScenario('lose-access')
-    else if (key === 'a') playScenario('restore-access')
-    else if (key === 'f') playScenario('fail-next')
-    else if (key === 'x') { try { window.localStorage.removeItem(STORE) } catch { /* storage unavailable */ } window.location.reload() }
-    else return
-    e.preventDefault()
-  }
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => shortcuts.current(e)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
   const openAlert = (a: FollowerAlert) => {
     setAlerts((prev) => prev.map((x) => (x.id === a.id ? { ...x, read: true } : x)))
     setBellOpen(false)
@@ -384,6 +308,23 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     : inbox ? withLatest(inView(inbox, currentView?.view.label).map(toListItem), latestFor) : []
   const color = avatarColors[Math.max(selectedIndex, 0) % avatarColors.length]
 
+  // The eye (Follow / Unfollow) in a conversation's top bar, with its error mark when a request fails.
+  const followControls = (placement: 'top' | 'bottom') => selected ? (
+                  <>
+                    <Tooltip content={followed.includes(selected) ? 'Unfollow' : 'Follow'} placement={placement} portal>
+                      <Button iconOnly variant={followed.includes(selected) ? 'secondary-filled' : 'ghost'} size="xs" disabled={followBusy === selected} aria-label={followed.includes(selected) ? 'Unfollow' : 'Follow'} aria-pressed={followed.includes(selected)} onClick={() => toggleFollow(selected, !followed.includes(selected))}>
+                        {followed.includes(selected) ? <UnfollowIcon /> : <FollowIcon />}
+                      </Button>
+                    </Tooltip>
+                    {followError?.id === selected && (
+                      // No separate Retry: the eye button stays enabled and is the retry.
+                      <Tooltip content={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} placement={placement} portal>
+                        <span role="alert" aria-label={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} style={{ display: 'inline-flex', color: 'var(--errorTextBody)' }}><Icon name="alerttriangle" size={16} /></span>
+                      </Tooltip>
+                    )}
+                  </>
+  ) : null
+
   return (
     <div style={{ height: '100vh' }}>
       <PageLayout
@@ -425,7 +366,6 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
             setView(v.id)
             setSelected(copy.id)
           }}
-          activity={selected ? activity[selected] ?? [] : []}
           onRemoveFromInbox={() => {
             if (!selected) return
             setRemoved((p) => [...p, selected])
@@ -472,21 +412,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 subject={selectedConv.subject ?? 'No subject'}
                 inboxEmail={`${inbox.label.toLowerCase().replace(/\s+/g, '')}@acme.com`}
                 messages={emailThreads[selected] ?? []}
-                actions={(
-                  <>
-                    <Tooltip content={followed.includes(selected) ? 'Unfollow' : 'Follow'} placement="top" portal>
-                      <Button iconOnly variant={followed.includes(selected) ? 'secondary-filled' : 'ghost'} size="xs" disabled={followBusy === selected} aria-label={followed.includes(selected) ? 'Unfollow' : 'Follow'} aria-pressed={followed.includes(selected)} onClick={() => toggleFollow(selected, !followed.includes(selected))}>
-                        {followed.includes(selected) ? <UnfollowIcon /> : <FollowIcon />}
-                      </Button>
-                    </Tooltip>
-                    {followError?.id === selected && (
-                      // No separate Retry: the eye button stays enabled and is the retry.
-                      <Tooltip content={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} placement="top" portal>
-                        <span role="alert" aria-label={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} style={{ display: 'inline-flex', color: 'var(--errorTextBody)' }}><Icon name="alerttriangle" size={16} /></span>
-                      </Tooltip>
-                    )}
-                  </>
-                )}
+                after={rowsAfter(selected, (emailThreads[selected] ?? []).map((m) => m.id))}
+                actions={followControls('top')}
                 onSend={(text) => {
                   const id = selected
                   setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { ...agentEmail(text), email: agentAddress.alex }] }))
@@ -499,8 +426,10 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 key={selected}
                 name={selectedConv.name}
                 channelName={selectedConv.slackChannel ?? 'support'}
+                actions={<>{followControls('bottom')}<ConversationMenu /></>}
                 avatarColor={color}
                 items={slackThreads[selected] ?? []}
+                after={rowsAfter(selected, (slackThreads[selected] ?? []).map((m) => m.id))}
                 onSend={(text) => {
                   const id = selected
                   setSlackThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), agentMessage(text)] }))
@@ -516,8 +445,10 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 key={selected}
                 channel={channel}
                 name={selectedConv.name}
+                actions={<>{followControls('bottom')}<ConversationMenu /></>}
                 avatarColor={color}
                 items={threads[selected] ?? []}
+                after={rowsAfter(selected, (threads[selected] ?? []).filter((m) => m.kind === 'message').map((m) => m.id))}
                 onSend={(text) => {
                   const id = selected
                   setThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { id: String((prev[id]?.length ?? 0) + 1), kind: 'message', from: 'agent', agentName: 'Perry', text, time: nowLabel(), status: channel === 'whatsapp' ? 'sent' : undefined }] }))
