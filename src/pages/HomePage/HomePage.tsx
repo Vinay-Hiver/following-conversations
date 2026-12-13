@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AvatarColor } from '../../components/Avatar'
 import type { ConversationChannel } from '../../components/ConversationCard'
 import type { IconName } from '../../icons/iconData'
@@ -22,7 +22,6 @@ import { PageLayout } from '../../patterns/PageLayout'
 import { EmptyState } from '../../patterns/EmptyState'
 import { Eye } from 'lucide-react' // Prototype only: HOT has no eye empty-state icon.
 import { Button } from '../../components/Button'
-import { Modal, ModalText } from '../../components/Modal'
 import { Tabs } from '../../components/Tabs'
 import { Tooltip } from '../../components/Tooltip'
 import { Icon } from '../../icons/Icon'
@@ -33,8 +32,8 @@ import { HomeRightPanel } from './HomeRightPanel'
 import { NotificationsPanel } from './NotificationsPanel'
 import { BellDot } from './BellDot'
 import { FollowIcon, UnfollowIcon } from './FollowIcons'
-import { NotificationSimulator, notificationSections } from './NotificationSimulator'
-import type { SimulatedEvent, SimulatorSection } from './NotificationSimulator'
+import type { SimulatedEvent } from './NotificationSimulator'
+import type { ActivityEvent } from '../../patterns/RightPanel'
 import type { HomePerson } from './HomeRightPanel'
 import type { FollowerAlert } from './NotificationsPanel'
 import { homeData } from './homeData'
@@ -67,25 +66,17 @@ const MY_WORK = 'my-work'
 const ME = 'alex'
 const NONE = 'none'
 const people: HomePerson[] = [{ value: ME, label: 'Alex (you)', color: 'violet' }, { value: 'adam', label: 'Adam', color: 'orange' }, { value: 'amy', label: 'Amy', color: 'green' }]
-/** Prototype only: scenarios from the PRD's edge cases, played from the bottom bar. */
+/** Prototype only: the PRD's edge cases, played with keyboard shortcuts (see the shortcuts below). */
 type ScenarioEvent = 'co-assign-me' | 'co-assign-ends' | 'assign-me' | 'unassign-me' | 'lose-access' | 'restore-access' | 'fail-next'
-const scenarioSections = (failArmed: boolean, anyRevoked: boolean): SimulatorSection<ScenarioEvent>[] => [
-  { title: 'Assignment', items: [
-    { event: 'co-assign-me', label: 'Teammate co-assigns you', note: 'It joins My Work and stays in Following' },
-    { event: 'co-assign-ends', label: 'Your co-assignment ends', note: 'It leaves My Work and stays in Following' },
-    { event: 'assign-me', label: 'Teammate assigns it to you', note: 'Assignee and Follow stay independent' },
-    { event: 'unassign-me', label: 'You are unassigned', note: 'Following is unchanged' },
-  ] },
-  { title: 'Access', items: [
-    { event: 'lose-access', label: 'You lose access to its inbox', note: 'It disappears from Following, and its alerts stop' },
-    ...(anyRevoked ? [{ event: 'restore-access' as const, label: 'Access is restored', note: 'Followed conversations come back' }] : []),
-  ] },
-  { title: 'Errors', items: [
-    { event: 'fail-next', label: failArmed ? 'Next Follow will fail (armed)' : 'Next Follow fails', note: 'The old state stays, and you can retry' },
-  ] },
-]
 /** Prototype only: the teammate who changes a conversation in the simulator. */
 const TEAMMATE = 'Adam'
+
+/** Prototype only: follows, statuses, unseen marks, alerts and activity are kept in the browser, so they survive a reload. Shift+X clears them. */
+const STORE = 'following-conversations-v1'
+type Saved = Partial<{ followed: string[]; hasFollowed: boolean; statuses: Record<string, HomeStatus>; unseen: string[]; alerts: FollowerAlert[]; activity: Record<string, ActivityEvent[]> }>
+const loadSaved = (): Saved => { try { return JSON.parse(window.localStorage.getItem(STORE) ?? '{}') as Saved } catch { return {} } }
+const statusIcon: Record<HomeStatus, IconName> = { open: 'openstatus', pending: 'pendingstatus', closed: 'closedstatus' }
+const statusLabel: Record<HomeStatus, string> = { open: 'Open', pending: 'Pending', closed: 'Closed' }
 
 /** The card of a conversation in the list. */
 const toListItem = (c: HomeConversation): ConversationListItem => ({ id: c.id, name: c.name, date: c.date, unread: c.unread, sla: c.sla, tags: c.tags, moreCount: c.moreCount, callDirection: c.call })
@@ -115,20 +106,27 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [removed, setRemoved] = useState<string[]>([])
   const inboxes = useMemo(() => data.inboxes.map((i) => ({ ...i, conversations: i.conversations.filter((c) => !removed.includes(c.id)) })), [data.inboxes, removed])
   const first = inboxes[0]
+  const [saved] = useState(loadSaved)
   const [navValue, setNavValue] = useState('conversations')
-  const [view, setView] = useState(first ? `${keyOf(first)}-${channelViews[first.channel][0]}` : '')
+  // My Work is the default view.
+  const firstMine = inboxes.filter((i) => i.channel === 'email').flatMap((i) => i.conversations).find((c) => c.assignee === 'alex')
+  const [view, setView] = useState(MY_WORK)
   // The icon at the top of the Conversation list hides the Conversations sidebar. The Main nav stays.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [selected, setSelected] = useState<string | undefined>(first?.conversations[0]?.id)
+  const [selected, setSelected] = useState<string | undefined>(firstMine?.id)
   const [threads, setThreads] = useState<Record<string, ChatThreadItem[]>>(() => Object.fromEntries(inboxes.filter((i) => isChat(i.channel)).flatMap((i) => i.conversations.map((c) => [c.id, chatThread(c, i.channel)]))))
   const [slackThreads, setSlackThreads] = useState<Record<string, SlackThreadItem[]>>(() => Object.fromEntries(inboxes.filter((i) => i.channel === 'slack').flatMap((i) => i.conversations.map((c) => [c.id, slackThread(c)]))))
   // Statuses, so the Status field and the Following list agree.
-  const [statuses, setStatuses] = useState<Record<string, HomeStatus>>(() => Object.fromEntries(inboxes.flatMap((i) => i.conversations.map((c) => [c.id, c.status ?? 'open']))))
+  const [statuses, setStatuses] = useState<Record<string, HomeStatus>>(() => ({ ...Object.fromEntries(inboxes.flatMap((i) => i.conversations.map((c) => [c.id, c.status ?? 'open']))), ...saved.statuses }))
   // Conversations the signed-in user follows, newest follow first. The Following tab shows after the first follow and stays.
-  const [followed, setFollowed] = useState<string[]>([])
-  const [hasFollowed, setHasFollowed] = useState(false)
-  // Prototype only: where the Follow action sits, switched from the floating control at the bottom.
-    const setFollow = (id: string, on: boolean) => {
+  const [followed, setFollowed] = useState<string[]>(saved.followed ?? [])
+  const [hasFollowed, setHasFollowed] = useState(saved.hasFollowed ?? false)
+  // Followed conversations with activity the follower hasn't seen yet. Each counts once, however many messages arrived. Opening it clears it.
+  const [unseen, setUnseen] = useState<string[]>(saved.unseen ?? [])
+  // Internal activity on each inbox copy: Follow, Unfollow and status changes, newest first.
+  const [activity, setActivity] = useState<Record<string, ActivityEvent[]>>(saved.activity ?? {})
+  const log = (id: string, icon: IconName, text: string) => setActivity((p) => ({ ...p, [id]: [{ icon, text, time: nowLabel() }, ...(p[id] ?? [])] }))
+  const setFollow = (id: string, on: boolean) => {
     setFollowed((prev) => (on ? (prev.includes(id) ? prev : [id, ...prev]) : prev.filter((x) => x !== id)))
     if (on) setHasFollowed(true)
   }
@@ -159,22 +157,31 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     window.setTimeout(() => {
       setFollowBusy(null)
       if (fails) { setFailNext(false); setFollowError({ id, on }); return }
+      // Only a real change is logged; a repeat that changes nothing adds no entry.
+      if (live.current.followed.includes(id) !== on) log(id, 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation')
+      if (!on) setUnseen((p) => p.filter((x) => x !== id))
       setFollow(id, on)
       if (fromFollowing) setSelected(next)
     }, 600)
   }
-  // Unfollow in the Following tab asks first.
-  const [confirmUnfollow, setConfirmUnfollow] = useState<string | null>(null)
-  const toggleFollow = (id: string, on: boolean) => { if (!on && view === FOLLOWING) setConfirmUnfollow(id); else requestFollow(id, on) }
+  // No confirmation: Follow and Unfollow happen straight away.
+  const toggleFollow = requestFollow
   const [emailThreads, setEmailThreads] = useState<Record<string, EmailThreadMessage[]>>(() => Object.fromEntries(inboxes.filter((i) => i.channel === 'email').flatMap((i, k) => i.conversations.map((c, n) => [c.id, emailThread(c, avatarColors[n % avatarColors.length], k)]))))
 
   // Follower alerts in the bell. Only entering or leaving Closed alerts a follower; Open <-> Pending does not.
-  const [alerts, setAlerts] = useState<FollowerAlert[]>([])
+  const [alerts, setAlerts] = useState<FollowerAlert[]>(saved.alerts ?? [])
   const [bellOpen, setBellOpen] = useState(false)
   const closeBell = useCallback(() => setBellOpen(false), [])
   // The latest statuses and follows, for changes that land later (a customer's reply arrives a moment after sending).
-  const live = useRef({ statuses, followed, revoked })
-  live.current = { statuses, followed, revoked }
+  const live = useRef({ statuses, followed, revoked, selected })
+  live.current = { statuses, followed, revoked, selected }
+  // Marks a followed conversation unseen, unless it is the one open on screen.
+  const markUnseen = (id: string) => { if (live.current.followed.includes(id) && live.current.selected !== id) setUnseen((p) => (p.includes(id) ? p : [...p, id])) }
+  // Opening a conversation clears its unseen mark.
+  useEffect(() => { if (selected) setUnseen((p) => (p.includes(selected) ? p.filter((x) => x !== selected) : p)) }, [selected])
+  useEffect(() => {
+    try { window.localStorage.setItem(STORE, JSON.stringify({ followed, hasFollowed, statuses, unseen, alerts, activity })) } catch { /* storage unavailable */ }
+  }, [followed, hasFollowed, statuses, unseen, alerts, activity])
   const findConv = (id: string) => inboxes.flatMap((i) => i.conversations.map((c) => ({ inbox: i, conv: c }))).find((e) => e.conv.id === id)
   /** Changes a status. `by` is who changed it; leave it out for the signed-in user, whose own changes never alert them. */
   const changeStatus = (id: string, next: HomeStatus, by?: string) => {
@@ -182,8 +189,15 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     if (prev === next) return
     live.current = { ...live.current, statuses: { ...live.current.statuses, [id]: next } }
     setStatuses((p) => ({ ...p, [id]: next }))
+    log(id, statusIcon[next], `${by ? (by === 'a customer reply' ? 'A customer reply' : by) : 'You'} ${prev === 'closed' ? 'reopened this conversation' : `changed the status to ${statusLabel[next]}`}`)
     if (!by || !live.current.followed.includes(id)) return
     const kind = next === 'closed' ? 'closed' : prev === 'closed' ? 'reopened' : null
+    // A reopened conversation comes back to the top of Following, unseen, even with no new message.
+    if (kind === 'reopened') {
+      live.current = { ...live.current, followed: [id, ...live.current.followed.filter((x) => x !== id)] }
+      setFollowed((p) => [id, ...p.filter((x) => x !== id)])
+      markUnseen(id)
+    }
     const entry = findConv(id)
     // No follower updates once access to the inbox is gone.
     if (entry && live.current.revoked.includes(keyOf(entry.inbox))) return
@@ -191,6 +205,12 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   }
   // A customer reply reopens a closed conversation: one reopen alert, no separate reply alert. A reply to an open one alerts no one.
   const customerReplied = (id: string) => { if ((live.current.statuses[id] ?? 'open') === 'closed') changeStatus(id, 'open', 'a customer reply') }
+  // A new customer message: unseen for a follower (once), and it reopens a closed conversation.
+  const customerMessage = (id: string) => { markUnseen(id); customerReplied(id) }
+  const addCustomerEmail = (id: string, conv: HomeConversation) => {
+    const address = customerAddress(conv)
+    setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { id: `customer-${Date.now()}`, email: address, avatarColor: prev[id]?.find((m) => m.email === address)?.avatarColor ?? 'violet', time: nowLabel(), body: 'Hi,\n\nJust following up on this. Is there an update?' }] }))
+  }
   // Prototype only: play a follower event on the open conversation (see target).
   // Prototype only: the conversation a played event lands on. The open email conversation if there is one, else the newest you follow, else the first email.
   // Notifications need a follower, so they follow it first; Scenarios leave Follow as it is.
@@ -208,16 +228,13 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     if (!t) return
     const { id, entry } = t
     const status = () => live.current.statuses[id] ?? 'open'
-    const customerReply = () => {
-      const address = customerAddress(entry.conv)
-      setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { id: `customer-${Date.now()}`, email: address, avatarColor: prev[id]?.find((m) => m.email === address)?.avatarColor ?? 'violet', time: nowLabel(), body: 'Hi,\n\nJust following up on this. Is there an update?' }] }))
-    }
+    const customerReply = () => addCustomerEmail(id, entry.conv)
     // Set up the starting status quietly (no alert), then make the change as someone else.
     if (event === 'teammate-closes') { if (status() === 'closed') changeStatus(id, 'open'); changeStatus(id, 'closed', TEAMMATE) }
     if (event === 'teammate-reopens') { if (status() !== 'closed') changeStatus(id, 'closed'); changeStatus(id, 'open', TEAMMATE) }
-    if (event === 'customer-reopens') { if (status() !== 'closed') changeStatus(id, 'closed'); customerReply(); customerReplied(id) }
+    if (event === 'customer-reopens') { if (status() !== 'closed') changeStatus(id, 'closed'); customerReply(); customerMessage(id) }
     if (event === 'teammate-pending') { if (status() !== 'open') changeStatus(id, 'open'); changeStatus(id, 'pending', TEAMMATE) }
-    if (event === 'customer-replies-open') { if (status() === 'closed') changeStatus(id, 'open'); customerReply(); customerReplied(id) }
+    if (event === 'customer-replies-open') { if (status() === 'closed') changeStatus(id, 'open'); customerReply(); customerMessage(id) }
   }
   // Prototype only: the PRD's edge cases.
   const playScenario = (event: ScenarioEvent) => {
@@ -232,11 +249,50 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     if (event === 'unassign-me') setAssignees((p) => ({ ...p, [id]: 'adam' }))
     if (event === 'lose-access') {
       setRevoked((p) => [...p, keyOf(entry.inbox)])
+      // Losing access ends the follows in that inbox; getting access back needs a fresh Follow.
+      const lost = entry.inbox.conversations.map((c) => c.id)
+      live.current = { ...live.current, followed: live.current.followed.filter((x) => !lost.includes(x)) }
+      setFollowed((p) => p.filter((x) => !lost.includes(x)))
+      setUnseen((p) => p.filter((x) => !lost.includes(x)))
       // Stay on the conversation, like an old link: it now shows that you have no access.
       setView(FOLLOWING)
       setSelected(id)
     }
   }
+  /**
+   * Prototype only: hidden demo shortcuts (Shift + key, not while typing).
+   * C: Adam closes the open conversation (it is followed first). R: Adam reopens the last closed one you follow.
+   * M: the customer writes on a followed conversation that isn't open. P: Adam sets the open one to Pending.
+   * L / A: lose / restore access to the open conversation's inbox. F: the next Follow fails. X: reset the demo.
+   */
+  const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {})
+  shortcuts.current = (e) => {
+    const t = e.target as HTMLElement | null
+    if (!e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return
+    const key = e.key.toLowerCase()
+    const reachable = (id: string) => { const en = findConv(id); return !!en && !live.current.revoked.includes(keyOf(en.inbox)) }
+    if (key === 'c') playEvent('teammate-closes')
+    else if (key === 'p') playEvent('teammate-pending')
+    else if (key === 'r') {
+      const id = live.current.followed.find((x) => reachable(x) && live.current.statuses[x] === 'closed')
+      if (id) changeStatus(id, 'open', TEAMMATE)
+    } else if (key === 'm') {
+      const ids = live.current.followed.filter((x) => reachable(x) && x !== live.current.selected)
+      const id = ids[ids.length - 1]
+      const en = id ? findConv(id) : undefined
+      if (id && en) { addCustomerEmail(id, en.conv); customerMessage(id) }
+    } else if (key === 'l') playScenario('lose-access')
+    else if (key === 'a') playScenario('restore-access')
+    else if (key === 'f') playScenario('fail-next')
+    else if (key === 'x') { try { window.localStorage.removeItem(STORE) } catch { /* storage unavailable */ } window.location.reload() }
+    else return
+    e.preventDefault()
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => shortcuts.current(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const openAlert = (a: FollowerAlert) => {
     setAlerts((prev) => prev.map((x) => (x.id === a.id ? { ...x, read: true } : x)))
     setBellOpen(false)
@@ -252,8 +308,9 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [sidebarKey, setSidebarKey] = useState(0)
   // My Work: conversations you are assigned or co-assigned, from the inboxes you can reach. Its views (Live Queue, Standard Queue) all list them.
   const myWorkEntries = accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
-  // Followed conversations you can still reach.
-  const followingCount = followed.filter((id) => { const e = findConv(id); return !!e && !revoked.includes(keyOf(e.inbox)) }).length
+  // Followed conversations you can reach, from every shared email inbox. Only Open and Pending show; a closed one stays followed but leaves the list.
+  const followedEntries = followed.flatMap((id) => accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => c.id === id && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))))
+  const followingCount = followedEntries.filter((e) => unseen.includes(e.conv.id)).length
   const sections = useMemo<ConversationsSidebarSection[]>(() => {
     const base = sampleSections(true, first ? [first.channel] : [])
     return base.map((sec, n) => {
@@ -264,14 +321,13 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         if (it.label === 'Personal') return [{ ...it, views: undefined }]
         if (it.id !== MY_WORK) return [it]
         const myWork = { ...it, count: String(myWorkEntries.length), views: it.views?.map((v) => ({ ...v, count: myWorkEntries.length })) }
-        return hasFollowed ? [myWork, { id: FOLLOWING, label: 'Following', icon: 'view2' as const, count: String(followingCount) }] : [myWork]
+        // The count is followed conversations with unseen activity, not every follow.
+        return hasFollowed ? [myWork, { id: FOLLOWING, label: 'Following', icon: 'view2' as const, count: followingCount ? String(followingCount) : undefined }] : [myWork]
       }) }
       return sec
     })
   }, [accessible, first, hasFollowed, expandedInbox, myWorkEntries.length, assignees, followingCount]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Followed conversations, from every shared email inbox, with the inbox each one is in.
-  const followedEntries = followed.flatMap((id) => accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => c.id === id).map((c) => ({ inbox: i, conv: c }))))
 
   const myWorkViews = [MY_WORK, ...(sections.flatMap((sec) => sec.items).find((it) => it.id === MY_WORK)?.views?.map((v) => v.id) ?? [])]
   const inboxOf = (key: string) => inboxes.find((i) => keyOf(i) === key)
@@ -282,7 +338,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     const entry = sections.flatMap((sec) => sec.items).flatMap((it) => [it, ...(it.views ?? [])]).find((x) => x.id === id)
     if (entry && inert.includes(entry.label)) return
     setView(id)
-    if (id === FOLLOWING) { setSelected(followedEntries[0]?.conv.id); return }
+    // Opening Following lands on a conversation already seen, so the unseen ones keep their mark until you open them.
+    if (id === FOLLOWING) { setSelected((followedEntries.find((e) => !unseen.includes(e.conv.id)) ?? followedEntries[0])?.conv.id); return }
     if (myWorkViews.includes(id)) { setSelected(myWorkEntries[0]?.conv.id); return }
     const itemId = sections.flatMap((sec) => sec.items).find((it) => it.views?.some((v) => v.id === id))?.id
     const inbox = itemId ? inboxOf(itemId) : undefined
@@ -322,7 +379,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const selectedIndex = inbox && selected ? inbox.conversations.findIndex((c) => c.id === selected) : 0
   // Following and My Work cards look like the inbox cards: the latest message, no inbox, role or status chips.
   const listItems = isPersonal
-    ? withLatest(personalEntries.map(({ conv: c }) => toListItem(c)), latestFor)
+    // In Following, the unread look is the follower's own unseen mark, not the shared inbox's read state.
+    ? withLatest(personalEntries.map(({ conv: c }) => toListItem(c)), latestFor).map((it) => (isFollowing ? { ...it, unread: unseen.includes(it.id) } : it))
     : inbox ? withLatest(inView(inbox, currentView?.view.label).map(toListItem), latestFor) : []
   const color = avatarColors[Math.max(selectedIndex, 0) % avatarColors.length]
 
@@ -367,6 +425,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
             setView(v.id)
             setSelected(copy.id)
           }}
+          activity={selected ? activity[selected] ?? [] : []}
           onRemoveFromInbox={() => {
             if (!selected) return
             setRemoved((p) => [...p, selected])
@@ -383,7 +442,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 'var(--spacing2)', maxWidth: 520, padding: '0 var(--spacing4)' }}>
                   <span aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, marginBottom: 'var(--spacing4)', borderRadius: '50%', background: 'var(--slateSurfaceDisabled)', color: 'var(--slateTextBody)' }}><Eye size={24} strokeWidth={2} /></span>
                   <h2 className="text-body-lg-semibold" style={{ margin: 0, color: 'var(--slateTextTitle)' }}>No followed conversations</h2>
-                  <p className="text-body-md-regular" style={{ margin: 0, color: 'var(--slateTextSubtle)' }}>Open a conversation in a shared email inbox and choose Follow to keep an eye on it here.</p>
+                  <p className="text-body-md-regular" style={{ margin: 0, color: 'var(--slateTextSubtle)' }}>Conversations you follow show here while they're open or pending. Use the eye in a conversation to follow it.</p>
                 </div>
               )
               : <EmptyState icon="email" title="Nothing in My Work" description="Conversations assigned or co-assigned to you show here." />}
@@ -431,7 +490,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 onSend={(text) => {
                   const id = selected
                   setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { ...agentEmail(text), email: agentAddress.alex }] }))
-                  scheduleEmailReply(customerAddress(selectedConv), color, (reply) => { setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), reply] })); customerReplied(id) })
+                  scheduleEmailReply(customerAddress(selectedConv), color, (reply) => { setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), reply] })); customerMessage(id) })
                 }}
               />
             )}
@@ -471,18 +530,6 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         )}
       </PageLayout>
       <BellDot show={alerts.some((a) => { const e = findConv(a.convId); return !a.read && (!e || !revoked.includes(keyOf(e.inbox))) })} />
-      {confirmUnfollow && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'color-mix(in srgb, var(--slateTextTitle) 30%, transparent)' }} onClick={() => setConfirmUnfollow(null)}>
-          <div onClick={(e) => e.stopPropagation()}>
-            <Modal title="Unfollow this conversation?" onClose={() => setConfirmUnfollow(null)} actions={<>
-              <Button variant="secondary" onClick={() => setConfirmUnfollow(null)}>Cancel</Button>
-              <Button variant="primary" onClick={() => { requestFollow(confirmUnfollow, false); setConfirmUnfollow(null) }}>Unfollow</Button>
-            </>}>
-              <ModalText>It will be removed from Following and you won't get alerts when it is closed or reopened. You can follow it again from the conversation.</ModalText>
-            </Modal>
-          </div>
-        </div>
-      )}
       {bellOpen && <NotificationsPanel alerts={alerts.filter((a) => { const e = findConv(a.convId); return !e || !revoked.includes(keyOf(e.inbox)) })} onOpen={openAlert} onToggleRead={(t) => setAlerts((prev) => prev.map((x) => (x.id === t.id ? { ...x, read: !x.read } : x)))} onMarkAllRead={() => setAlerts((prev) => prev.map((a) => ({ ...a, read: true })))} onClose={() => { closeBell(); setNavValue('conversations') }} />}
     </div>
   )
