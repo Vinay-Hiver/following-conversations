@@ -25,6 +25,8 @@
   font: var(--text-body-lg-medium);
   color: var(--slateTextBody);
 }
+.hot-dropdown__title--sub { flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--spacing05); height: auto; min-height: var(--spacing10); padding: var(--spacing3); }
+.hot-dropdown__subtitle { font: var(--text-body-sm-regular); color: var(--slateTextSubtle); }
 .hot-dropdown__title::after {
   content: '';
   position: absolute;
@@ -109,3 +111,9 @@
 .hot-dropdown__row:hover .hot-dropdown__grip,
 .hot-dropdown__row--dragging .hot-dropdown__grip { opacity: 1; }
 .hot-dropdown__row--dragging { background: var(--slateSurfaceWhite); border-radius: var(--radius8); box-shadow: 0 4px 12px color-mix(in srgb, var(--slateTextTitle) 12%, transparent); }
+
+/* A disabled row doesn't react to hover; only what the row shows as disabled (for example its checkbox) is dimmed. The tooltip wrapper keeps the row full width. */
+.hot-dropdown li > .hot-tooltip-wrap { display: flex; }
+.hot-dropdown li > .hot-tooltip-wrap > span { flex: 1; min-width: 0; }
+.hot-dropdown .hot-tooltip-wrap .hot-list-item { width: 100%; }
+.hot-dropdown .hot-list-item[aria-disabled='true'] { cursor: not-allowed; background: transparent; }

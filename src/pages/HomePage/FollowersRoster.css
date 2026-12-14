@@ -1,8 +1,21 @@
 /* The Followers multi-select, styled like the HOT Dropdown panel (Co-assignee). */
-.fc-picker { box-sizing: border-box; display: flex; flex-direction: column; width: 240px; max-height: 320px; border-radius: var(--radius8); background: var(--slateSurfaceWhite); box-shadow: inset 0 0 0 0.5px var(--slateBorderMild), 0 4px 12px var(--slateBorderLight); }
+.fc-picker { box-sizing: border-box; display: flex; flex-direction: column; width: 280px; max-height: 320px; border-radius: var(--radius8); background: var(--slateSurfaceWhite); box-shadow: inset 0 0 0 0.5px var(--slateBorderMild), 0 4px 12px var(--slateBorderLight); }
 .fc-picker__search { flex: none; padding: var(--spacing2) var(--spacing2) 0; }
 .fc-picker__list { display: flex; flex-direction: column; gap: 2px; padding: var(--spacing2); overflow-y: auto; }
 .fc-picker__row { display: flex; align-items: center; gap: var(--spacing2); min-height: 32px; padding: 0 var(--spacing2); border-radius: var(--radius6); cursor: pointer; }
 .fc-picker__row:hover { background: var(--slateSurfaceSubtle); }
 .fc-picker__name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--text-body-md-regular); color: var(--slateTextTitle); }
 .fc-picker__empty { margin: 0; padding: var(--spacing2); font: var(--text-body-sm-regular); color: var(--slateTextSubtle); }
+
+.fc-picker__head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--spacing3) var(--spacing3) 0; }
+.fc-picker__note { flex: none; margin: 0; padding: var(--spacing2) var(--spacing3) 0; font: var(--text-body-sm-regular); color: var(--slateTextSubtle); }
+.fc-picker__sub { display: block; font: var(--text-body-sm-regular); color: var(--slateTextSubtle); }
+/* The eye and the follower count share one bordered container. */
+.fc-follow { display: inline-flex; align-items: center; padding: 1px; border: 1px solid var(--slateBorderMild); border-radius: var(--radius6); }
+.fc-follow__divider { align-self: stretch; width: 1px; margin: var(--spacing1) 1px; background: var(--slateBorderMild); }
+
+/* The roster is wider than the standard 260px dropdown so its note fits in two lines. */
+.hot-dropdown.fc-roster { width: 300px; }
+/* The count has a fixed width, wide enough for two digits, so it doesn't jump as followers are added. */
+.fc-follow__count { display: inline-flex; }
+.fc-follow__count button { box-sizing: border-box; width: 28px; padding-left: 0; padding-right: 0; justify-content: center; }

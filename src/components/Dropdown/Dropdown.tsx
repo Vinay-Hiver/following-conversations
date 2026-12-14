@@ -6,6 +6,7 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities'
 import { Button } from '../Button'
 import { Input } from '../Input'
+import { Tooltip } from '../Tooltip'
 import { ListAvatar, ListCheck, ListIcon, ListItem, ListRadio } from '../List'
 import { Icon } from '../../icons'
 import type { IconName } from '../../icons'
@@ -27,6 +28,12 @@ export type DropdownOption = {
   icon?: IconName
   /** With `icon`: puts the icon on a round grey fill (the hover colour), the way an avatar looks. Without it the icon stands alone. */
   iconBackground?: boolean
+  /** Your own element for the right side of the row, for example a `Checkbox`. It replaces the tick. */
+  trailing?: React.ReactNode
+  /** Greys the row out and ignores clicks. The row still shows its `tooltip` on hover. */
+  disabled?: boolean
+  /** With `disabled`: a short note shown on hover to say why the row can't be used. */
+  tooltip?: string
   /** Anything else for the left side of this row, for example a `ListAvatar` or `ListIcon`. Wins over `icon` and the variant. */
   leading?: React.ReactNode
 }
@@ -38,6 +45,8 @@ export type DropdownProps = {
   options: DropdownOption[]
   /** Heading at the top of the panel. */
   title?: string
+  /** A smaller grey line under the title, for a short note about the list. */
+  subtitle?: string
   /** Selected value (a list of values for `checkbox`). */
   value?: string | string[]
   defaultValue?: string | string[]
@@ -74,7 +83,7 @@ function SortableRow({ id, children }: { id: string; children: React.ReactNode }
 
 /** The menu panel only. Place it under a trigger yourself, for example with a popover. */
 export function Dropdown({
-  variant = 'default', options, title, value, defaultValue, onChange, searchable, searchPlaceholder = 'Search', reorderable, onReorder, actions, className,
+  variant = 'default', options, title, subtitle, value, defaultValue, onChange, searchable, searchPlaceholder = 'Search', reorderable, onReorder, actions, className,
 }: DropdownProps) {
   const [inner, setInner] = useState<string | string[] | undefined>(defaultValue)
   const [query, setQuery] = useState('')
@@ -114,18 +123,23 @@ export function Dropdown({
     onReorder?.(arrayMove(values, values.indexOf(String(active.id)), values.indexOf(String(over.id))))
   }
 
-  const row = (o: DropdownOption) => (
-    <ListItem
-      compact={!o.description} role="option" aria-selected={selectedList.includes(o.value)} label={o.label} description={o.description} leading={leadingFor(o)}
-      rightElement={(!!o.description || showTick) && selectedList.includes(o.value)} trailing="check" onClick={() => choose(o.value)}
-    />
-  )
+  const row = (o: DropdownOption) => {
+    const item = (
+      <ListItem
+        compact={!o.description} role="option" aria-selected={selectedList.includes(o.value)} aria-disabled={o.disabled || undefined} label={o.label} description={o.description} leading={leadingFor(o)}
+        rightElement={!o.trailing && (!!o.description || showTick) && selectedList.includes(o.value)} trailing="check" trailingElement={o.trailing} onClick={o.disabled ? undefined : () => choose(o.value)}
+      />
+    )
+    return o.disabled && o.tooltip ? <Tooltip content={o.tooltip} placement="top" portal><span style={{ display: 'block' }}>{item}</span></Tooltip> : item
+  }
 
   const classes = ['hot-dropdown', !actions && 'hot-dropdown--no-actions', !searchable && 'hot-dropdown--no-search', className].filter(Boolean).join(' ')
 
   return (
     <div className={classes}>
-      {title && <div className="hot-dropdown__title">{title}</div>}
+      {title && (subtitle
+        ? <div className="hot-dropdown__title hot-dropdown__title--sub"><span>{title}</span><span className="hot-dropdown__subtitle">{subtitle}</span></div>
+        : <div className="hot-dropdown__title">{title}</div>)}
 
       {searchable && (
         <div className="hot-dropdown__search">

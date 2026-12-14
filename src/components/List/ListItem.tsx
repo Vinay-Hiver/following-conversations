@@ -52,15 +52,17 @@ export type ListItemProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'child
   rightElement?: boolean
   /** Which mark the right element draws: a chevron (default on a row with a description) or a tick (default on a row without one). */
   trailing?: 'chevron' | 'check'
+  /** Your own element for the right side, for example a `Checkbox`. It replaces the tick or chevron. */
+  trailingElement?: ReactNode
   /** The tighter size used inside dropdown menus (32px, or 28px for text only). */
   compact?: boolean
   /** Storybook only: pins hover or pressed so it can be shown without interaction. */
   forceState?: 'hover' | 'active'
 }
 
-export function ListItem({ label, description, leading, rightElement, trailing, compact, forceState, className, type = 'button', ...rest }: ListItemProps) {
+export function ListItem({ label, description, leading, rightElement, trailing, trailingElement, compact, forceState, className, type = 'button', ...rest }: ListItemProps) {
   const classes = [
-    'hot-list-item', compact && 'hot-list-item--compact', rightElement && 'hot-list-item--right', !leading && 'hot-list-item--no-leading',
+    'hot-list-item', compact && 'hot-list-item--compact', (rightElement || trailingElement) && 'hot-list-item--right', !leading && 'hot-list-item--no-leading',
     description && 'hot-list-item--description', className,
   ].filter(Boolean).join(' ')
 
@@ -77,7 +79,7 @@ export function ListItem({ label, description, leading, rightElement, trailing, 
           <span className="hot-list-item__label">{label}</span>
         )}
       </span>
-      {rightElement && (
+      {trailingElement ? <span className="hot-list-item__trailing hot-list-item__trailing--custom">{trailingElement}</span> : rightElement && (
         <span className="hot-list-item__trailing" aria-hidden="true">
           {(trailing ?? (description ? 'chevron' : 'check')) === 'chevron'
             ? <Icon name="chevronright" size={14} />

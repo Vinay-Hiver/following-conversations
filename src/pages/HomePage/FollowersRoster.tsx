@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Avatar } from '../../components/Avatar'
 import type { AvatarColor } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Checkbox'
-import { Input } from '../../components/Input'
+import { Dropdown } from '../../components/Dropdown'
+import type { DropdownOption } from '../../components/Dropdown'
 import { Popover } from '../../components/Popover'
 import { Tabs } from '../../components/Tabs'
 import { Tooltip } from '../../components/Tooltip'
@@ -12,9 +14,6 @@ import './FollowersRoster.css'
 
 /** A teammate who can follow a conversation. `inboxes` are the keys of the shared inboxes they can access. */
 export type Teammate = { id: string; name: string; color: AvatarColor; inboxes: string[] }
-
-/** Where the roster shows: a dropdown from the conversation toolbar, or a section in the right panel. */
-export type RosterPlacement = 'toolbar' | 'panel'
 
 export type FollowersProps = {
   /** Everyone following, by teammate id, in the order they followed. */
@@ -28,6 +27,8 @@ export type FollowersProps = {
   onAdd: (id: string) => void
   /** Removes a follower (the signed-in user is an unfollow). */
   onRemove: (id: string) => void
+  /** Teammates the signed-in user added to this conversation, for the "Added by" line. */
+  addedByMe?: string[]
 }
 
 const nameOf = (t: Teammate, me: string) => (t.id === me ? `${t.name} (you)` : t.name)
@@ -37,24 +38,20 @@ const nameOf = (t: Teammate, me: string) => (t.id === me ? `${t.name} (you)` : t
  * name and a checkbox on the right. Only teammates with access to the inbox are listed. (HOT's Dropdown puts the checkbox
  * where the avatar goes, so the rows are built from Avatar and Checkbox here.)
  */
-function FollowersPicker({ followers, me, teammates, inboxKey, onAdd, onRemove }: FollowersProps) {
-  const [query, setQuery] = useState('')
-  const eligible = teammates.filter((t) => t.inboxes.includes(inboxKey) && nameOf(t, me).toLowerCase().includes(query.trim().toLowerCase()))
+function FollowersPicker({ followers, me, teammates, inboxKey, onAdd, onRemove, addedByMe = [] }: FollowersProps) {
+  const locked = (id: string) => followers.includes(id) && id !== me && !addedByMe.includes(id)
+  const options: DropdownOption[] = teammates.filter((t) => t.inboxes.includes(inboxKey)).map((t) => ({
+    value: t.id, label: nameOf(t, me), color: t.color,
+    // A real checkbox on the right; the row takes the click. When it can't be changed, hovering it says why.
+    trailing: <span style={{ display: 'inline-flex', pointerEvents: 'none' }}><Checkbox checked={followers.includes(t.id)} disabled={locked(t.id)} onChange={() => undefined} tabIndex={-1} aria-hidden="true" /></span>,
+    // You can only remove followers you added (and yourself); hovering the row says why.
+    disabled: locked(t.id),
+    tooltip: 'You can only remove followers you added.',
+  }))
   const toggle = (id: string) => (followers.includes(id) ? onRemove(id) : onAdd(id))
   return (
-    <div role="listbox" aria-multiselectable="true" aria-label="Followers" className="fc-picker">
-      <div className="fc-picker__search"><Input search size="sm" fullWidth placeholder="Search member" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus /></div>
-      <div className="fc-picker__list">
-        {eligible.length === 0 && <p className="fc-picker__empty">No members found</p>}
-        {eligible.map((t) => (
-          <label key={t.id} role="option" aria-selected={followers.includes(t.id)} className="fc-picker__row">
-            <Avatar initial={t.name} color={t.color} />
-            <span className="fc-picker__name">{nameOf(t, me)}</span>
-            <Checkbox checked={followers.includes(t.id)} onChange={() => toggle(t.id)} aria-label={nameOf(t, me)} />
-          </label>
-        ))}
-      </div>
-    </div>
+    <Dropdown className="fc-roster" variant="avatar" title="Followers" subtitle="Only showing teammates with inbox access. They'll see this in their Following tab." searchable searchPlaceholder="Search member"
+      options={options} value={followers} onChange={(v) => toggle(String(v))} />
   )
 }
 
@@ -102,34 +99,34 @@ export function FollowersField(props: FollowersProps) {
   )
 }
 
-/** The toolbar placement: the follower count, right beside the eye, opening the same multi-select. */
-export function FollowersButton(props: FollowersProps & { tooltipPlacement: 'top' | 'bottom' }) {
+/**
+ * The Follow control in a conversation's top bar: one bordered container holding the eye and the follower count.
+ * The eye follows or unfollows you in one click; the count opens the roster (so does "Manage followers" in the ⋮ menu).
+ */
+export function FollowControl({ following, busy, onToggle, open, onOpenChange, tooltipPlacement, icon, ...rosterProps }: FollowersProps & {
+  following: boolean; busy?: boolean; onToggle: () => void; open: boolean; onOpenChange: (open: boolean) => void; tooltipPlacement: 'top' | 'bottom'; icon: ReactNode
+}) {
   const ref = useRef<HTMLSpanElement>(null)
-  const [open, setOpen] = useState(false)
-  const label = `${props.followers.length} ${props.followers.length === 1 ? 'follower' : 'followers'}`
+  const label = `${rosterProps.followers.length} ${rosterProps.followers.length === 1 ? 'follower' : 'followers'}`
   return (
     <>
-      <Tooltip content={open ? undefined : label} placement={props.tooltipPlacement} portal>
-        <span ref={ref} style={{ display: 'inline-flex' }}>
-          <Button size="xs" variant={open ? 'secondary-filled' : 'ghost'} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {props.followers.length}
-          </Button>
+      <span className="fc-follow">
+        <Tooltip content={following ? 'Unfollow' : 'Follow'} placement={tooltipPlacement} portal>
+          <Button iconOnly variant={following ? 'secondary-filled' : 'ghost'} size="xs" disabled={busy} aria-label={following ? 'Unfollow' : 'Follow'} aria-pressed={following} onClick={onToggle}>{icon}</Button>
+        </Tooltip>
+        <span className="fc-follow__divider" aria-hidden="true" />
+        {/* The roster opens from the left edge of the count; no tooltip while it is open. */}
+        <span ref={ref} className="fc-follow__count">
+          {(() => {
+            const count = <Button size="xs" variant={open ? 'secondary-filled' : 'ghost'} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => onOpenChange(!open)}>{rosterProps.followers.length}</Button>
+            return open ? count : <Tooltip content={label} placement={tooltipPlacement} portal>{count}</Tooltip>
+          })()}
         </span>
-      </Tooltip>
-      <Popover open={open} onClose={() => setOpen(false)} anchorRef={ref} placement="bottom-end">
-        <FollowersPicker {...props} />
+      </span>
+      <Popover open={open} onClose={() => onOpenChange(false)} anchorRef={ref} placement="bottom-start">
+        <FollowersPicker {...rosterProps} />
       </Popover>
     </>
-  )
-}
-
-/** Prototype only: a floating control at the bottom right that switches where the roster shows. */
-export function RosterPlacementSwitch({ value, onChange }: { value: RosterPlacement; onChange: (v: RosterPlacement) => void }) {
-  return (
-    <div style={{ position: 'fixed', right: 80, bottom: 20, zIndex: 50, display: 'flex', alignItems: 'center', gap: 'var(--spacing2)', padding: 'var(--spacing1) var(--spacing1) var(--spacing1) var(--spacing3)', border: '1px solid var(--slateBorderMild)', borderRadius: 'var(--radius8)', background: 'var(--slateSurfaceWhite)', boxShadow: '0 4px 12px color-mix(in srgb, var(--slateTextTitle) 12%, transparent)' }}>
-      <span className="text-body-sm-medium" style={{ color: 'var(--slateTextBody)', whiteSpace: 'nowrap' }}>Followers in</span>
-      <Tabs variant="filled" tabs={[{ value: 'toolbar', label: 'Toolbar' }, { value: 'panel', label: 'Right panel' }]} value={value} onChange={(v: string) => onChange(v as RosterPlacement)} />
-    </div>
   )
 }
 
