@@ -214,6 +214,17 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   }
   // No confirmation: Follow and Unfollow happen straight away.
   const toggleFollow = requestFollow
+  // The roster checkbox applies at once (no simulated save), so it never lags behind the click.
+  const followNow = (id: string, on: boolean) => {
+    const fromFollowing = !on && view === FOLLOWING
+    const list = followedEntries.map((e) => e.conv.id)
+    const at = list.indexOf(id)
+    const next = list[at + 1] ?? list[at - 1]
+    if (live.current.followed.includes(id) !== on) log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation')
+    if (!on) setUnseen((p) => p.filter((x) => x !== id))
+    setFollow(id, on)
+    if (fromFollowing) setSelected(next)
+  }
   const [emailThreads, setEmailThreads] = useState<Record<string, EmailThreadMessage[]>>(() => Object.fromEntries(inboxes.filter((i) => i.channel === 'email').flatMap((i, k) => i.conversations.map((c, n) => [c.id, emailThread(c, avatarColors[n % avatarColors.length], k)]))))
 
   // Follower alerts in the bell. Only entering or leaving Closed alerts a follower; Open <-> Pending does not.
@@ -271,7 +282,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // My Work: conversations you are assigned or co-assigned, from the inboxes you can reach. Its views (Live Queue, Standard Queue) all list them.
   const myWorkEntries = accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
   // Followed conversations you can reach, from every shared email inbox. Only Open and Pending show; a closed one stays followed but leaves the list.
-  const followedEntries = followed.flatMap((id) => accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => c.id === id && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))))
+  const followedEntries = followed.flatMap((id) => accessible.flatMap((i) => i.conversations.filter((c) => c.id === id && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))))
   // A saved prioritization brings in a few sample emails that match it (dummy data), shown first in Following.
   const prioritized = priority ? accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => PRIORITY_SAMPLE_IDS.includes(c.id) && followed.includes(c.id) && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))) : []
   const followingEntries = [...prioritized, ...followedEntries.filter((e) => !PRIORITY_SAMPLE_IDS.includes(e.conv.id) || !priority)]
@@ -356,12 +367,12 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     teammates: TEAMMATES,
     inboxKey: keyOf(inbox),
     onAdd: (id: string) => {
-      if (id === ME) { toggleFollow(selected, true); return }
+      if (id === ME) { followNow(selected, true); return }
       setTeamFollowers((p) => ({ ...p, [selected]: [...(p[selected] ?? []), id] }))
       log(selected, 'follow', 'team', `You added ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
     },
     onRemove: (id: string) => {
-      if (id === ME) { toggleFollow(selected, false); return }
+      if (id === ME) { followNow(selected, false); return }
       setTeamFollowers((p) => ({ ...p, [selected]: (p[selected] ?? []).filter((x) => x !== id) }))
       log(selected, 'follow', 'team', `You removed ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
     },
