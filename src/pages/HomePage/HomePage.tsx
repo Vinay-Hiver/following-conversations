@@ -474,7 +474,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
             <ConversationList
               title={isFollowing ? 'Following' : isMyWork ? myWorkViewLabel ?? 'My Work' : currentView?.view.label ?? ''}
               icon={isFollowing ? 'view2' : undefined}
-              subtitle={isFollowing ? 'Shared email inboxes' : isMyWork ? 'My Work' : undefined}
+              subtitle={isFollowing ? '' : isMyWork ? 'My Work' : undefined}
               channel={channel}
               conversations={listItems}
               selectedId={selected}

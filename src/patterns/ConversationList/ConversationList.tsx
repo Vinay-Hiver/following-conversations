@@ -45,7 +45,7 @@ export function ConversationList({ title, icon = 'collapseview', subtitle = 'All
         )}
         <h2 className="hot-conv-list__title">{title}</h2>
       </header>
-      <div className="hot-conv-list__sub">{subtitle}</div>
+      {subtitle && <div className="hot-conv-list__sub">{subtitle}</div>}
       <div className="hot-conv-list__cards">
         {conversations.map(({ id, ...card }) => (
           <ConversationCard key={id} channel={channel} {...card} selected={id === selectedId} unread={card.unread && !opened.has(id) && id !== selectedId} onClick={() => onSelect?.(id)} />
