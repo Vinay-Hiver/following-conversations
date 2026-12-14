@@ -16,7 +16,7 @@ const OPTIONS: DropdownOption[] = [
 const MANAGE: DropdownOption = { value: 'manage-followers', label: 'Manage followers', icon: 'team' }
 
 /** The ⋮ menu at the top right of a Chat, WhatsApp, SMS or Slack conversation. */
-export function ConversationMenu({ onManageFollowers }: { onManageFollowers?: () => void }) {
+export function ConversationMenu({ onManageFollowers, manageOnly }: { onManageFollowers?: () => void; manageOnly?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
   return (
@@ -27,7 +27,7 @@ export function ConversationMenu({ onManageFollowers }: { onManageFollowers?: ()
       </Button>
       </span>
       <Popover open={open} onClose={() => setOpen(false)} anchorRef={ref} placement="bottom-end">
-        <Dropdown variant="icon" options={onManageFollowers ? [...OPTIONS, MANAGE] : OPTIONS} onChange={(v) => { setOpen(false); if (v === 'manage-followers') onManageFollowers?.() }} />
+        <Dropdown variant="icon" options={manageOnly ? [MANAGE] : onManageFollowers ? [...OPTIONS, MANAGE] : OPTIONS} onChange={(v) => { setOpen(false); if (v === 'manage-followers') onManageFollowers?.() }} />
       </Popover>
     </>
   )

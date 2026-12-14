@@ -18,6 +18,8 @@ export type EmailConversationProps = Omit<HTMLAttributes<HTMLDivElement>, 'child
   onSend?: (text: string) => void
   /** Extra buttons at the start of the subject toolbar, before Expand all, with a divider after them. For example a Follow button. */
   actions?: ReactNode
+  /** Shown last in the tools row, after "Open in new window" (for example a ⋮ menu). */
+  endActions?: ReactNode
   /** Rows shown right after a message, by message id. For example activity rows ("Adam reopened this conversation"). */
   after?: Record<string, ReactNode>
   /** Shown right below the subject, above the messages. For example the Generate summary card. */
@@ -25,7 +27,7 @@ export type EmailConversationProps = Omit<HTMLAttributes<HTMLDivElement>, 'child
 }
 
 /** The Email conversation: a top bar, the subject with a toolbar beside it (expand all, reply, reply all, forward, open in new window), and the thread of messages, each open or closed. Reply opens an editor above the message (the "linked-conversations" prototype). */
-export function EmailConversation({ subject, messages, inboxEmail = 'support@acme.com', onSend, actions, after, belowSubject, className, ...rest }: EmailConversationProps) {
+export function EmailConversation({ subject, messages, inboxEmail = 'support@acme.com', onSend, actions, endActions, after, belowSubject, className, ...rest }: EmailConversationProps) {
   const [expanded, setExpanded] = useState<string[]>(() => (messages[0] ? [messages[0].id] : []))
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -67,6 +69,7 @@ export function EmailConversation({ subject, messages, inboxEmail = 'support@acm
             <Button iconOnly variant="ghost" size="xs" aria-label="Forward"><Icon name="forward" size={16} /></Button>
             <span className="hot-email-conv__divider hot-email-conv__divider--second" aria-hidden="true" />
             <Button iconOnly variant="ghost" size="xs" aria-label="Open in new window"><Icon name="newtab" size={16} /></Button>
+            {endActions}
           </div>
         </div>
         {belowSubject}

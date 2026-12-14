@@ -107,10 +107,11 @@ export function FollowControl({ following, busy, onToggle, open, onOpenChange, t
   following: boolean; busy?: boolean; onToggle: () => void; open: boolean; onOpenChange: (open: boolean) => void; tooltipPlacement: 'top' | 'bottom'; icon: ReactNode
 }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const boxRef = useRef<HTMLSpanElement>(null)
   const label = `${rosterProps.followers.length} ${rosterProps.followers.length === 1 ? 'follower' : 'followers'}`
   return (
     <>
-      <span className="fc-follow">
+      <span ref={boxRef} className="fc-follow">
         <Tooltip content={following ? 'Unfollow' : 'Follow'} placement={tooltipPlacement} portal>
           <Button iconOnly variant={following ? 'secondary-filled' : 'ghost'} size="xs" disabled={busy} aria-label={following ? 'Unfollow' : 'Follow'} aria-pressed={following} onClick={onToggle}>{icon}</Button>
         </Tooltip>
@@ -128,7 +129,7 @@ export function FollowControl({ following, busy, onToggle, open, onOpenChange, t
           </>
         )}
       </span>
-      <Popover open={open} onClose={() => onOpenChange(false)} anchorRef={ref} placement="bottom-start">
+      <Popover open={open} onClose={() => onOpenChange(false)} anchorRef={rosterProps.followers.length > 0 ? ref : boxRef} placement="bottom-start">
         <FollowersPicker {...rosterProps} />
       </Popover>
     </>
