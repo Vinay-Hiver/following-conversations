@@ -56,10 +56,8 @@ export function ConversationCard({
   forceState, className, onClick, onKeyDown, ...rest
 }: ConversationCardProps) {
   const [ownChecked, setOwnChecked] = useState(false)
-  const [overIcon, setOverIcon] = useState(false)
   const isChecked = checked ?? ownChecked
   // Hovering the channel icon swaps it for a checkbox. A checked box stays visible.
-  const showBox = overIcon || isChecked || forceState === 'icon-hover'
   const line = channel === 'voice' ? (callDirection === 'outgoing' ? 'Outgoing voice call started' : 'Incoming voice call started') : preview
   const hasChips = !!sla?.length || !!tags?.length || !!moreCount
 
@@ -86,13 +84,13 @@ export function ConversationCard({
       <div className="hot-conv-card__main">
       <div className="hot-conv-card__title-row">
         <div className="hot-conv-card__who">
+          {/* The icon swaps for a checkbox on hover (CSS, so a missed mouse-leave can never leave the box stuck on). A checked box stays. */}
           <span
-            className="hot-conv-card__lead"
-            onMouseEnter={() => setOverIcon(true)}
-            onMouseLeave={() => setOverIcon(false)}
-            onClick={showBox ? (e) => e.stopPropagation() : undefined}
+            className={['hot-conv-card__lead', (isChecked || forceState === 'icon-hover') && 'hot-conv-card__lead--box'].filter(Boolean).join(' ')}
+            onClick={(e) => e.stopPropagation()}
           >
-            {showBox ? (
+            <span className="hot-conv-card__lead-icon"><Icon name={channelIcons[channel]} size={16} /></span>
+            <span className="hot-conv-card__lead-box">
               <Checkbox
                 aria-label="Select conversation"
                 checked={isChecked}
@@ -101,9 +99,7 @@ export function ConversationCard({
                   onCheckedChange?.(e.target.checked)
                 }}
               />
-            ) : (
-              <Icon name={channelIcons[channel]} size={16} />
-            )}
+            </span>
           </span>
           <span className="hot-conv-card__name">{name}</span>
         </div>
@@ -124,7 +120,7 @@ export function ConversationCard({
           {sla?.map((s) => <SlaPill key={s.kind} kind={s.kind} status={s.status} />)}
           {tags?.map((t) => {
             const tag = <Tag key={t.label} color={t.color} iconLeft={t.icon ? <Icon name={t.icon} size={14} /> : undefined} iconRight={t.iconRight ? <Icon name={t.iconRight} size={14} /> : undefined}>{t.label}</Tag>
-            return t.tooltip ? <Tooltip key={t.label} content={t.tooltip} placement="right" portal>{tag}</Tooltip> : tag
+            return t.tooltip ? <Tooltip key={t.label} content={<span style={{ display: 'block', maxWidth: 300, whiteSpace: 'normal', padding: 'var(--spacing1) 0' }}>{t.tooltip}</span>} placement="right" portal>{tag}</Tooltip> : tag
           })}
           {!!moreCount && <span className="hot-conv-card__more">+{moreCount}</span>}
         </div>

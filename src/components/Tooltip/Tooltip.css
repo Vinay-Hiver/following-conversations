@@ -6,7 +6,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: var(--spacing6);
+  min-height: var(--spacing6);
   padding: 0 var(--spacing2);
   border-radius: var(--radius4);
   background: var(--slateSurfaceDark600);

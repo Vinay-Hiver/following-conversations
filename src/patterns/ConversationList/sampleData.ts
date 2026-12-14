@@ -7,7 +7,7 @@ import { withLatest } from './latest'
 import type { LatestMessage } from './latest'
 
 /** One conversation in the list: the props of a Conversation card, plus an id. */
-export type ConversationListItem = Pick<ConversationCardProps, 'name' | 'date' | 'preview' | 'replied' | 'callDirection' | 'unread' | 'sla' | 'tags' | 'moreCount'> & { id: string }
+export type ConversationListItem = Pick<ConversationCardProps, 'name' | 'date' | 'preview' | 'channel' | 'replied' | 'callDirection' | 'unread' | 'sla' | 'tags' | 'moreCount'> & { id: string }
 
 const frtOverdue: ConversationCardProps['sla'] = [{ kind: 'frt', status: 'overdue' }]
 const frtDue: ConversationCardProps['sla'] = [{ kind: 'frt', status: 'due' }]

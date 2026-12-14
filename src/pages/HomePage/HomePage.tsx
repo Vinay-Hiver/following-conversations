@@ -96,6 +96,8 @@ const PRIORITY_REASONS: Record<string, string> = {
   'email-pri-0': 'the customer asks to speak to a manager',
   'email-pri-1': 'the customer is threatening to cancel',
   'email-pri-2': 'the customer wants the billing dispute escalated to a manager',
+  'chat-pri-0': 'the customer asks to speak to a manager',
+  'whatsapp-pri-0': 'the customer asks for a manager to call them about a refund',
 }
 const NONE = 'none'
 const people: HomePerson[] = [{ value: ME, label: 'Andy (you)', color: 'violet' }, { value: 'adam', label: 'Adam', color: 'orange' }, { value: 'amy', label: 'Amy', color: 'green' }]
@@ -158,7 +160,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Internal activity on each inbox copy (Follow, Unfollow, status changes), oldest first. It shows inside the thread, after the message it followed.
   // Your own instruction for what needs attention in Following. Saved only for this session; matching is not built yet.
   const [priority, setPriority] = useState('')
-  const [priorityStyle, setPriorityStyle] = useState<PriorityStyle>('line')
+  const [priorityStyle, setPriorityStyle] = useState<PriorityStyle>('info')
   const [priorityDraft, setPriorityDraft] = useState<string | null>(null)
   const [activity, setActivity] = useState<Record<string, ThreadActivity[]>>(saved.activity ?? {})
   const messageCount = (id: string) => emailThreads[id]?.length ?? slackThreads[id]?.length ?? threads[id]?.filter((m) => m.kind === 'message').length ?? 0
@@ -284,7 +286,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Followed conversations you can reach, from every shared email inbox. Only Open and Pending show; a closed one stays followed but leaves the list.
   const followedEntries = followed.flatMap((id) => accessible.flatMap((i) => i.conversations.filter((c) => c.id === id && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))))
   // A saved prioritization brings in a few sample emails that match it (dummy data), shown first in Following.
-  const prioritized = priority ? accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => PRIORITY_SAMPLE_IDS.includes(c.id) && followed.includes(c.id) && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))) : []
+  const prioritized = priority ? accessible.flatMap((i) => i.conversations.filter((c) => PRIORITY_SAMPLE_IDS.includes(c.id) && followed.includes(c.id) && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))) : []
   const followingEntries = [...prioritized, ...followedEntries.filter((e) => !PRIORITY_SAMPLE_IDS.includes(e.conv.id) || !priority)]
   const followingCount = followingEntries.filter((e) => unseen.includes(e.conv.id) || prioritized.includes(e)).length
   const sections = useMemo<ConversationsSidebarSection[]>(() => {
@@ -356,7 +358,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Following and My Work cards look like the inbox cards: the latest message, no inbox, role or status chips.
   const listItems = isPersonal
     // In Following, the unread look is the follower's own unseen mark, not the shared inbox's read state.
-    ? withLatest(personalEntries.map(({ conv: c }) => toListItem(c)), latestFor).map((it) => (isFollowing ? { ...it, unread: unseen.includes(it.id) || (!!priority && PRIORITY_SAMPLE_IDS.includes(it.id)), tags: priority && PRIORITY_SAMPLE_IDS.includes(it.id) ? [priorityStyle === 'info' ? { label: 'Prioritized', color: 'red' as const, iconRight: 'info' as const, tooltip: `Prioritised because ${PRIORITY_REASONS[it.id]}` } : { label: 'Prioritized', color: 'red' as const, icon: 'ai' as const }] : it.tags } : it))
+    ? withLatest(personalEntries.map(({ conv: c, inbox: ib }) => ({ ...toListItem(c), channel: ib.channel })), latestFor).map((it) => (isFollowing ? { ...it, unread: unseen.includes(it.id) || (!!priority && PRIORITY_SAMPLE_IDS.includes(it.id)), tags: priority && PRIORITY_SAMPLE_IDS.includes(it.id) ? [priorityStyle === 'info' ? { label: 'Prioritized', color: 'red' as const, iconRight: 'info' as const, tooltip: `Prioritised because ${PRIORITY_REASONS[it.id]}` } : { label: 'Prioritized', color: 'red' as const, icon: 'ai' as const }] : it.tags } : it))
     : inbox ? withLatest(inView(inbox, currentView?.view.label).map(toListItem), latestFor) : []
   const color = avatarColors[Math.max(selectedIndex, 0) % avatarColors.length]
 

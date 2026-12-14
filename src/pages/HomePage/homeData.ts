@@ -86,7 +86,7 @@ export type HomeData = {
 }
 
 /** The sample emails that show in Following, prioritized, once a prioritization is saved. */
-export const PRIORITY_SAMPLE_IDS = ['email-pri-0', 'email-pri-1', 'email-pri-2']
+export const PRIORITY_SAMPLE_IDS = ['email-pri-0', 'email-pri-1', 'email-pri-2', 'chat-pri-0', 'whatsapp-pri-0']
 
 const customer = (text: string, time: string): HomeMessage => ({ from: 'customer', text, time })
 const agent = (text: string, time: string, status?: HomeMessage['status']): HomeMessage => ({ from: 'agent', text, time, status })
@@ -104,6 +104,7 @@ export const homeData: HomeData = {
         { id: 'chat-unassigned-1', name: 'summer-wave-360', date: 'Jul 22', assignee: 'none', messages: [customer('Is the pro plan available monthly?', 'Jul 22, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 22, 10:03 AM')] },
         { id: 'chat-mine-0', name: 'Sofia Reyes', date: 'Jul 21', assignee: 'alex', messages: [customer('Can we get a demo for our team next week?', 'Jul 21, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 21, 10:02 AM')] },
         { id: 'chat-mine-1', name: 'misty-night-872', date: 'Jul 20', assignee: 'alex', messages: [customer('How do I reset my password?', 'Jul 20, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 20, 10:03 AM')] },
+        { id: 'chat-pri-0', name: 'bold-river-204', date: 'Jul 24', unread: true, messages: [customer('I have asked three times now. Can I speak to a manager please?', 'Jul 24, 09:15 AM')] },
       ],
     },
     {
@@ -122,6 +123,7 @@ export const homeData: HomeData = {
         { id: 'whatsapp-unassigned-1', name: 'Noah Khan', date: 'Jul 19', assignee: 'none', messages: [customer('My payment failed but money was deducted', 'Jul 19, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 19, 10:03 AM', 'read')] },
         { id: 'whatsapp-mine-0', name: 'Arlene McCoy', date: 'Jul 23', assignee: 'alex', messages: [customer('How do I change my delivery address?', 'Jul 23, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 23, 10:02 AM', 'read')] },
         { id: 'whatsapp-mine-1', name: 'Guy Hawkins', date: 'Jul 22', assignee: 'alex', messages: [customer('Is there a warranty on this product?', 'Jul 22, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 22, 10:03 AM', 'read')] },
+        { id: 'whatsapp-pri-0', name: 'Meera Joshi', date: 'Jul 24', unread: true, messages: [customer('This is the second refund request. Please get your manager to call me.', 'Jul 24, 09:40 AM')] },
       ],
     },
     {

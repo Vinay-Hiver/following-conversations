@@ -36,6 +36,10 @@
 /* Name and date */
 .hot-conv-card__title-row { display: flex; align-items: center; gap: var(--spacing2); }
 .hot-conv-card__who { display: flex; flex: 1; align-items: center; gap: var(--spacing1); min-width: 0; }
+.hot-conv-card__lead-box { display: none; }
+.hot-conv-card__lead:hover .hot-conv-card__lead-icon, .hot-conv-card__lead:focus-within .hot-conv-card__lead-icon, .hot-conv-card__lead--box .hot-conv-card__lead-icon { display: none; }
+.hot-conv-card__lead:hover .hot-conv-card__lead-box, .hot-conv-card__lead:focus-within .hot-conv-card__lead-box, .hot-conv-card__lead--box .hot-conv-card__lead-box { display: inline-flex; }
+.hot-conv-card__lead-icon { display: inline-flex; }
 .hot-conv-card__lead { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--iconSizeMd); height: var(--iconSizeMd); }
 .hot-conv-card__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-body-md-medium); }
 .hot-conv-card__date { flex: none; font: var(--text-body-sm-regular); }

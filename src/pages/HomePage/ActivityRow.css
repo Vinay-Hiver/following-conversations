@@ -9,3 +9,6 @@
 .fc-activity__more { flex: none; align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer; font: var(--text-body-sm-regular); white-space: nowrap; color: var(--primaryBorderDefault); }
 .fc-activity__more:hover { text-decoration: underline; }
 .fc-activity__row--summary .fc-activity__more { align-self: center; }
+
+/* In Slack the messages sit 20px in, so the activity icon lines up with the avatar above it. */
+.hot-slack-conv .fc-activity { padding-left: var(--spacing5); padding-right: var(--spacing5); }
