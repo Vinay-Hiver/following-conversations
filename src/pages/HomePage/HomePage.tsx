@@ -138,7 +138,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [saved] = useState(loadSaved)
   const [navValue, setNavValue] = useState('conversations')
   // My Work is the default view.
-  const firstMine = inboxes.filter((i) => i.channel === 'email').flatMap((i) => i.conversations).find((c) => c.assignee === 'alex')
+  const firstMine = inboxes.flatMap((i) => i.conversations).find((c) => c.assignee === 'alex')
   const [view, setView] = useState(MY_WORK)
   // The icon at the top of the Conversation list hides the Conversations sidebar. The Main nav stays.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -277,10 +277,10 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   }
 
   // The inbox the sidebar opens expanded. Jumping to another inbox's copy expands that inbox (the sidebar is rebuilt to pick it up).
-  const [expandedInbox, setExpandedInbox] = useState(first ? keyOf(first) : '')
+  const [expandedInbox, setExpandedInbox] = useState('')
   const [sidebarKey, setSidebarKey] = useState(0)
   // My Work: conversations you are assigned or co-assigned, from the inboxes you can reach. Its views (Live Queue, Standard Queue) all list them.
-  const myWorkEntries = accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
+  const myWorkEntries = accessible.flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
   // Followed conversations you can reach, from every shared email inbox. Only Open and Pending show; a closed one stays followed but leaves the list.
   const followedEntries = followed.flatMap((id) => accessible.flatMap((i) => i.conversations.filter((c) => c.id === id && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))))
   // A saved prioritization brings in a few sample emails that match it (dummy data), shown first in Following.
