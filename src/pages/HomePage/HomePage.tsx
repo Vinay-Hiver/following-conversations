@@ -514,7 +514,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 messages={emailThreads[selected] ?? []}
                 after={rowsAfter(selected, (emailThreads[selected] ?? []).map((m) => m.id))}
                 actions={followControls('top')}
-                endActions={<ConversationMenu manageOnly onManageFollowers={() => setRosterOpen(true)} />}
+                showNewWindow={false}
+                endActions={<ConversationMenu email onManageFollowers={() => setRosterOpen(true)} />}
                 belowSubject={<SummaryCard key={selected} firstMessage={(emailThreads[selected] ?? [])[0]?.body} reason={priority && priorityStyle === 'line' ? PRIORITY_REASONS[selected] : undefined} />}
                 onSend={(text) => {
                   const id = selected
