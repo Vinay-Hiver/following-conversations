@@ -42,7 +42,7 @@ export const channelViews: Record<ViewChannelId, string[]> = {
   whatsapp: ['unassigned', 'mine', 'allAssigned', 'tags', 'pending', 'closed'],
   chat: ['unassigned', 'bot', 'mine', 'allAssigned', 'tags', 'closed'],
   sms: ['unassigned', 'mine', 'allAssigned', 'tags', 'closed'],
-  email: ['mine', 'unassigned', 'team', 'tickets', 'tags', 'allViews'],
+  email: ['mine', 'unassigned', 'team', 'tickets', 'tags', 'closed', 'allViews'],
   voice: ['mine', 'unassigned', 'allAssigned', 'tags', 'closed'],
 }
 

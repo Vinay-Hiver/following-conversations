@@ -188,7 +188,13 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const startAssignee = useMemo(() => Object.fromEntries(inboxes.flatMap((i) => i.conversations.map((c) => [c.id, c.assignee ?? 'adam']))), [inboxes])
   const assigneeOf = (id: string) => assignees[id] ?? startAssignee[id] ?? 'adam'
   // The conversations a view lists: Mine is yours, Unassigned has no owner. Every other view is empty in this prototype.
-  const inView = (inbox: HomeInbox, viewLabel?: string) => inbox.conversations.filter((c) => viewLabel === 'Mine' ? assigneeOf(c.id) === ME : viewLabel === 'Unassigned' ? assigneeOf(c.id) === NONE : false)
+  // A closed conversation leaves every other view and lives in Closed (every channel).
+  const inView = (inbox: HomeInbox, viewLabel?: string) => inbox.conversations.filter((c) => {
+    const closed = (statuses[c.id] ?? 'open') === 'closed'
+    if (viewLabel === 'Closed') return closed
+    if (closed) return false
+    return viewLabel === 'Mine' ? assigneeOf(c.id) === ME : viewLabel === 'Unassigned' ? assigneeOf(c.id) === NONE : false
+  })
   const coAssigneeOf = (id: string) => coAssignees[id] ?? NONE
   // Inboxes the signed-in user has lost access to. Following never grants access.
   const [revoked, setRevoked] = useState<string[]>([])
@@ -253,14 +259,15 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     live.current = { ...live.current, statuses: { ...live.current.statuses, [id]: next } }
     setStatuses((p) => ({ ...p, [id]: next }))
     log(id, 'status', statusIcon[next], `${by ? (by === 'a customer reply' ? 'A customer reply' : by) : 'You'} ${prev === 'closed' ? 'reopened this conversation' : `changed the status to ${statusLabel[next]}`}`)
-    if (!by || !live.current.followed.includes(id)) return
-    const kind = next === 'closed' ? 'closed' : prev === 'closed' ? 'reopened' : null
-    // A reopened conversation comes back to the top of Following, unseen, even with no new message.
-    if (kind === 'reopened') {
+    // A followed conversation that reopens, by anyone (a teammate, a customer reply or you), comes back to the top of Following, unseen, even with no new message.
+    if (prev === 'closed' && live.current.followed.includes(id)) {
       live.current = { ...live.current, followed: [id, ...live.current.followed.filter((x) => x !== id)] }
       setFollowed((p) => [id, ...p.filter((x) => x !== id)])
-      markUnseen(id)
+      setUnseen((p) => (p.includes(id) ? p : [...p, id]))
     }
+    // Bell alerts are for other people's changes only; your own never alert you.
+    if (!by || !live.current.followed.includes(id)) return
+    const kind = next === 'closed' ? 'closed' : prev === 'closed' ? 'reopened' : null
     const entry = findConv(id)
     // No follower updates once access to the inbox is gone.
     if (entry && live.current.revoked.includes(keyOf(entry.inbox))) return
@@ -284,7 +291,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [expandedInbox, setExpandedInbox] = useState('')
   const [sidebarKey, setSidebarKey] = useState(0)
   // My Work: conversations you are assigned or co-assigned, from the inboxes you can reach. Its views (Live Queue, Standard Queue) all list them.
-  const myWorkAll = accessible.flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
+  const myWorkAll = accessible.flatMap((i) => i.conversations.filter((c) => (statuses[c.id] ?? 'open') !== 'closed' && (assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME)).map((c) => ({ inbox: i, conv: c })))
   // Erin Hannon's email leads My Work.
   const myWorkEntries = [...myWorkAll.filter((e) => e.conv.id === 'email-15'), ...myWorkAll.filter((e) => e.conv.id !== 'email-15')]
   // Followed conversations you can reach, from every shared email inbox. Only Open and Pending show; a closed one stays followed but leaves the list.
@@ -321,7 +328,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     if (entry && inert.includes(entry.label)) return
     setView(id)
     // Opening Following lands on a conversation already seen, so the unseen ones keep their mark until you open them.
-    if (id === FOLLOWING) { setSelected((followedEntries.find((e) => !unseen.includes(e.conv.id)) ?? followedEntries[0])?.conv.id); return }
+    if (id === FOLLOWING) { setSelected(followedEntries.find((e) => !unseen.includes(e.conv.id))?.conv.id); return }
     if (myWorkViews.includes(id)) { setSelected(myWorkEntries[0]?.conv.id); return }
     const itemId = sections.flatMap((sec) => sec.items).find((it) => it.views?.some((v) => v.id === id))?.id
     const inbox = itemId ? inboxOf(itemId) : undefined
@@ -425,7 +432,16 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
           customFields={customFields}
           contact={selectedConv ? { name: selectedConv.name, email: channel === 'email' ? customerAddress(selectedConv) : selectedConv.email } : undefined}
           status={(selected && statuses[selected]) || 'open'}
-          onStatusChange={(s) => selected && changeStatus(selected, s)}
+          onStatusChange={(s) => {
+            if (!selected) return
+            // Closing (or reopening from Closed) takes the conversation out of this list: open the next one.
+            const leaves = isMyWork || isFollowing || currentView ? (s === 'closed') !== (currentView?.view.label === 'Closed') && (statuses[selected] ?? 'open') !== s : false
+            const ids = listItems.map((i) => i.id)
+            const at = ids.indexOf(selected)
+            const next = ids[at + 1] ?? ids[at - 1]
+            changeStatus(selected, s)
+            if (leaves) setSelected(next)
+          }}
           people={people}
           followers={(!SHOW_TOOLBAR_FOLLOW || placement === 'panel') && rosterProps ? <FollowersField {...rosterProps} /> : undefined}
           assignee={selected ? assigneeOf(selected) : 'adam'}

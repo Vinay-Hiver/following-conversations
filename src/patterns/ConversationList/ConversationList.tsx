@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/iconData'
 import { Button } from '../../components/Button'
@@ -33,6 +33,14 @@ export function ConversationList({ title, icon = 'collapseview', subtitle = 'All
   // A conversation that is unread becomes read once it has been opened.
   const [opened, setOpened] = useState<Set<string>>(() => new Set())
   useEffect(() => { if (selectedId) setOpened((prev) => (prev.has(selectedId) ? prev : new Set(prev).add(selectedId))) }, [selectedId])
+  // New activity (a conversation turning unread again, for example when it reopens) makes it unread even if it was opened before.
+  const wasUnread = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const now = new Set(conversations.filter((c) => c.unread).map((c) => c.id))
+    const again = [...now].filter((id) => !wasUnread.current.has(id))
+    wasUnread.current = now
+    if (again.length) setOpened((prev) => (again.some((id) => prev.has(id)) ? new Set([...prev].filter((id) => !again.includes(id))) : prev))
+  }, [conversations])
   return (
     <section className={['hot-conv-list', className].filter(Boolean).join(' ')} aria-label={title}>
       <header className="hot-conv-list__header">
