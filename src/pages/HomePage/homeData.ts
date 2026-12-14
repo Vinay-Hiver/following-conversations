@@ -103,7 +103,7 @@ export const homeData: HomeData = {
         { id: 'chat-unassigned-0', name: 'Priya Nair', date: 'Jul 23', assignee: 'none', messages: [customer('The chat widget is not loading on mobile', 'Jul 23, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 23, 10:02 AM')] },
         { id: 'chat-unassigned-1', name: 'summer-wave-360', date: 'Jul 22', assignee: 'none', messages: [customer('Is the pro plan available monthly?', 'Jul 22, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 22, 10:03 AM')] },
         { id: 'chat-mine-0', name: 'Sofia Reyes', date: 'Jul 21', assignee: 'alex', messages: [customer('Can we get a demo for our team next week?', 'Jul 21, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 21, 10:02 AM')] },
-        { id: 'chat-mine-1', name: 'misty-night-872', date: 'Jul 20', assignee: 'alex', messages: [customer('How do I reset my password?', 'Jul 20, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 20, 10:03 AM')] },
+        { id: 'chat-mine-1', name: 'misty-night-872', date: 'Jul 20', messages: [customer('How do I reset my password?', 'Jul 20, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 20, 10:03 AM')] },
         { id: 'chat-pri-0', name: 'bold-river-204', date: 'Jul 24', unread: true, messages: [customer('I have asked three times now. Can I speak to a manager please?', 'Jul 24, 09:15 AM')] },
       ],
     },
@@ -113,7 +113,7 @@ export const homeData: HomeData = {
         { id: 'slack-unassigned-0', name: 'Grace Okafor', date: 'Jul 19', assignee: 'none', slackChannel: 'support', messages: [customer('Our SSO login is failing for new users', 'Jul 19, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 19, 10:02 AM')] },
         { id: 'slack-unassigned-1', name: 'Tom Becker', date: 'Jul 23', assignee: 'none', slackChannel: 'support', messages: [customer('Can someone help us set up the Salesforce sync?', 'Jul 23, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 23, 10:03 AM')] },
         { id: 'slack-mine-0', name: 'Hana Sato', date: 'Jul 22', assignee: 'alex', slackChannel: 'support', messages: [customer('We need two more seats added to our workspace', 'Jul 22, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 22, 10:02 AM')] },
-        { id: 'slack-mine-1', name: 'Liam Walsh', date: 'Jul 21', assignee: 'alex', slackChannel: 'support', messages: [customer('Webhooks stopped firing since this morning', 'Jul 21, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 21, 10:03 AM')] },
+        { id: 'slack-mine-1', name: 'Liam Walsh', date: 'Jul 21', slackChannel: 'support', messages: [customer('Webhooks stopped firing since this morning', 'Jul 21, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 21, 10:03 AM')] },
       ],
     },
     {
@@ -122,7 +122,7 @@ export const homeData: HomeData = {
         { id: 'whatsapp-unassigned-0', name: 'Ava Patel', date: 'Jul 20', assignee: 'none', messages: [customer('Hi, I cannot log in to the app', 'Jul 20, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 20, 10:02 AM', 'read')] },
         { id: 'whatsapp-unassigned-1', name: 'Noah Khan', date: 'Jul 19', assignee: 'none', messages: [customer('My payment failed but money was deducted', 'Jul 19, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 19, 10:03 AM', 'read')] },
         { id: 'whatsapp-mine-0', name: 'Arlene McCoy', date: 'Jul 23', assignee: 'alex', messages: [customer('How do I change my delivery address?', 'Jul 23, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 23, 10:02 AM', 'read')] },
-        { id: 'whatsapp-mine-1', name: 'Guy Hawkins', date: 'Jul 22', assignee: 'alex', messages: [customer('Is there a warranty on this product?', 'Jul 22, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 22, 10:03 AM', 'read')] },
+        { id: 'whatsapp-mine-1', name: 'Guy Hawkins', date: 'Jul 22', messages: [customer('Is there a warranty on this product?', 'Jul 22, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 22, 10:03 AM', 'read')] },
         { id: 'whatsapp-pri-0', name: 'Meera Joshi', date: 'Jul 24', unread: true, messages: [customer('This is the second refund request. Please get your manager to call me.', 'Jul 24, 09:40 AM')] },
       ],
     },
@@ -132,7 +132,7 @@ export const homeData: HomeData = {
         { id: 'sms-unassigned-0', name: 'Courtney Henry', date: 'Jul 21', assignee: 'none', messages: [customer('Need help resetting my account PIN', 'Jul 21, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 21, 10:02 AM')] },
         { id: 'sms-unassigned-1', name: 'Darlene Robertson', date: 'Jul 20', assignee: 'none', messages: [customer('Please call me back about my ticket', 'Jul 20, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 20, 10:03 AM')] },
         { id: 'sms-mine-0', name: 'Eleanor Pena', date: 'Jul 19', assignee: 'alex', messages: [customer('STOP sending promo messages', 'Jul 19, 10:01 AM'), agent('Sure, happy to help with that!', 'Jul 19, 10:02 AM')] },
-        { id: 'sms-mine-1', name: 'Floyd Miles', date: 'Jul 23', assignee: 'alex', messages: [customer('Is the store open on Sunday?', 'Jul 23, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 23, 10:03 AM')] },
+        { id: 'sms-mine-1', name: 'Floyd Miles', date: 'Jul 23', messages: [customer('Is the store open on Sunday?', 'Jul 23, 10:02 AM'), agent('Sure, happy to help with that!', 'Jul 23, 10:03 AM')] },
       ],
     },
     {
@@ -141,7 +141,7 @@ export const homeData: HomeData = {
         // Mine: assigned to you (Alex).
         { id: 'email-15', name: 'Erin Hannon', date: 'Nov 13', assignee: 'alex', unread: true, subject: 'Invoice address is wrong', email: 'erin.hannon@example.com', messages: [customer('Hi,\n\nOur latest invoice still shows our old office address. Could you update it to 1725 Slough Avenue and resend?\n\nThanks,\nErin', 'Nov 13, 09:10 AM')] },
         { id: 'email-16', name: 'Darryl Philbin', date: 'Nov 13', assignee: 'alex', subject: 'Bulk import failed halfway', email: 'darryl.philbin@example.com', messages: [customer('Hello,\n\nI imported 2,000 contacts from a CSV and it stopped at 1,140 with no error. Can you tell me what went wrong?\n\nDarryl', 'Nov 13, 08:30 AM')] },
-        { id: 'email-17', name: 'Holly Flax', date: 'Nov 12', assignee: 'alex', status: 'pending', subject: 'SSO setup for our team', email: 'holly.flax@example.com', messages: [customer('Hi there,\n\nWe would like to turn on single sign-on with Okta. What do you need from us?', 'Nov 12, 04:20 PM'), agent('Hi Holly,\n\nPlease send us your Okta metadata URL and we will set it up within a day.', 'Nov 12, 04:50 PM')] },
+        { id: 'email-17', name: 'Holly Flax', date: 'Nov 12', status: 'pending', subject: 'SSO setup for our team', email: 'holly.flax@example.com', messages: [customer('Hi there,\n\nWe would like to turn on single sign-on with Okta. What do you need from us?', 'Nov 12, 04:20 PM'), agent('Hi Holly,\n\nPlease send us your Okta metadata URL and we will set it up within a day.', 'Nov 12, 04:50 PM')] },
         // Sample emails shown in Following once a prioritization is saved (assigned to a teammate, so they stay out of Mine).
         { id: 'email-pri-0', name: 'Kelly Kapoor', date: 'Nov 14', unread: true, subject: 'Third time asking: I need a manager', email: 'kelly.kapoor@example.com', messages: [customer('Hi,\n\nThis is the third time I am writing about the missing export. Please have a manager call me today.\n\nKelly', 'Nov 14, 08:12 AM')] },
         { id: 'email-pri-1', name: 'Stanley Hudson', date: 'Nov 14', unread: true, subject: 'Cancel unless someone senior responds', email: 'stanley.hudson@example.com', messages: [customer('Hello,\n\nIf I do not hear from someone senior by tomorrow I will cancel our plan and look at other providers.\n\nStanley', 'Nov 14, 09:40 AM')] },
@@ -176,7 +176,7 @@ export const homeData: HomeData = {
             { from: 'agent', time: '0:20', text: 'Let me resend the reset email and check your account.' },
             { from: 'customer', time: '0:31', text: 'Please call me back when it arrives.' },
           ] } },
-        { id: 'voice-mine-1', name: 'Dakota Wilder', date: 'Mar 12', assignee: 'alex', call: 'incoming', messages: [], voice: {
+        { id: 'voice-mine-1', name: 'Dakota Wilder', date: 'Mar 12', call: 'incoming', messages: [], voice: {
           phone: '+1 (555) 014-2290', time: 'Mar 12, 02:40 PM', duration: 71,
           summary: 'Dakota asked to cancel a duplicate invoice and wants confirmation by email. They mentioned they may switch providers if it is charged again.',
           transcript: [

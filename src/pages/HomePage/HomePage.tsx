@@ -105,7 +105,8 @@ const people: HomePerson[] = [{ value: ME, label: 'Andy (you)', color: 'violet' 
 /** Prototype only: follows, statuses, unseen marks, alerts and activity are kept in the browser, so they survive a reload. */
 const STORE = 'following-conversations-v2'
 type Saved = Partial<{ followers: Record<string, string[]>; placement: RosterPlacement; followed: string[]; hasFollowed: boolean; statuses: Record<string, HomeStatus>; unseen: string[]; alerts: FollowerAlert[]; activity: Record<string, ThreadActivity[]> }>
-const loadSaved = (): Saved => { try { return JSON.parse(window.localStorage.getItem(STORE) ?? '{}') as Saved } catch { return {} } }
+// The prototype always starts fresh (nobody follows anything, no follow activity), so an old session is never read back.
+const loadSaved = (): Saved => { try { window.localStorage.removeItem(STORE) } catch { /* storage unavailable */ } return {} }
 const statusIcon: Record<HomeStatus, IconName> = { open: 'openstatus', pending: 'pendingstatus', closed: 'closedstatus' }
 const statusLabel: Record<HomeStatus, string> = { open: 'Open', pending: 'Pending', closed: 'Closed' }
 
@@ -140,8 +141,9 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [saved] = useState(loadSaved)
   const [navValue, setNavValue] = useState('conversations')
   // My Work is the default view.
-  const firstMine = inboxes.flatMap((i) => i.conversations).find((c) => c.assignee === 'alex')
-  const [view, setView] = useState(MY_WORK)
+  const firstMine = inboxes.flatMap((i) => i.conversations).find((c) => c.id === 'email-15')
+  // The first My Work view (Live Queue) is the active row when the prototype starts.
+  const [view, setView] = useState(() => sampleSections(true, []).flatMap((sec) => sec.items).find((it) => it.id === MY_WORK)?.views?.[0]?.id ?? MY_WORK)
   // The icon at the top of the Conversation list hides the Conversations sidebar. The Main nav stays.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [selected, setSelected] = useState<string | undefined>(firstMine?.id)
@@ -282,7 +284,9 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const [expandedInbox, setExpandedInbox] = useState('')
   const [sidebarKey, setSidebarKey] = useState(0)
   // My Work: conversations you are assigned or co-assigned, from the inboxes you can reach. Its views (Live Queue, Standard Queue) all list them.
-  const myWorkEntries = accessible.flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
+  const myWorkAll = accessible.flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
+  // Erin Hannon's email leads My Work.
+  const myWorkEntries = [...myWorkAll.filter((e) => e.conv.id === 'email-15'), ...myWorkAll.filter((e) => e.conv.id !== 'email-15')]
   // Followed conversations you can reach, from every shared email inbox. Only Open and Pending show; a closed one stays followed but leaves the list.
   const followedEntries = followed.flatMap((id) => accessible.flatMap((i) => i.conversations.filter((c) => c.id === id && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))))
   // A saved prioritization brings in a few sample emails that match it (dummy data), shown first in Following.
@@ -298,7 +302,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         // Personal is a plain row with nothing under it, so tapping it does nothing.
         if (it.label === 'Personal') return [{ ...it, views: undefined }]
         if (it.id !== MY_WORK) return [it]
-        const myWork = { ...it, count: String(myWorkEntries.length), views: it.views?.map((v) => ({ ...v, count: myWorkEntries.length })) }
+        const myWork = { ...it, defaultExpanded: true, count: String(myWorkEntries.length), views: it.views?.map((v) => ({ ...v, count: myWorkEntries.length })) }
         // The count is followed conversations with unseen activity, not every follow.
         return hasFollowed ? [myWork, { id: FOLLOWING, label: 'Following', icon: 'view2' as const, count: followingCount ? String(followingCount) : undefined }] : [myWork]
       }) }
