@@ -40,6 +40,8 @@ import { ActivityGroup } from './ActivityRow'
 import { ConversationMenu } from './ConversationMenu'
 import { VoiceConversation } from './VoiceConversation'
 import { FollowControl, PriorityStyleSwitch } from './FollowersRoster'
+import { Toasts } from './Toast'
+import type { ToastItem } from './Toast'
 import type { PriorityStyle } from './FollowersRoster'
 import type { Teammate } from './FollowersRoster'
 import type { ThreadActivity } from './ActivityRow'
@@ -150,6 +152,10 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Teammates following each conversation besides you (your own follow is `followed`), and where the roster shows.
   const [teamFollowers, setTeamFollowers] = useState<Record<string, string[]>>(saved.followers ?? SEED_FOLLOWERS)
   const [rosterOpen, setRosterOpen] = useState(false)
+  // Toasts for follower changes.
+  const [toasts, setToasts] = useState<ToastItem[]>([])
+  const toast = (text: string) => setToasts((p) => [...p, { id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text }])
+  const dropToast = useCallback((id: string) => setToasts((p) => p.filter((x) => x.id !== id)), [])
   // Teammates you added, per conversation, for the roster's "Added by" line.
   const [myAdds, setMyAdds] = useState<Record<string, string[]>>({})
   const [hasFollowed, setHasFollowed] = useState(saved.hasFollowed ?? false)
@@ -212,7 +218,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
       setFollowBusy(null)
       if (fails) { setFailNext(false); setFollowError({ id, on }); return }
       // Only a real change is logged; a repeat that changes nothing adds no entry.
-      if (live.current.followed.includes(id) !== on) log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation')
+      if (live.current.followed.includes(id) !== on) { log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation') }
       if (!on) setUnseen((p) => p.filter((x) => x !== id))
       setFollow(id, on)
       if (fromFollowing) setSelected(next)
@@ -226,7 +232,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     const list = followedEntries.map((e) => e.conv.id)
     const at = list.indexOf(id)
     const next = list[at + 1] ?? list[at - 1]
-    if (live.current.followed.includes(id) !== on) log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation')
+    if (live.current.followed.includes(id) !== on) { log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation') }
     if (!on) setUnseen((p) => p.filter((x) => x !== id))
     setFollow(id, on)
     if (fromFollowing) setSelected(next)
@@ -381,11 +387,13 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
       setTeamFollowers((p) => ({ ...p, [selected]: [...(p[selected] ?? []), id] }))
       setMyAdds((p) => ({ ...p, [selected]: [...(p[selected] ?? []), id] }))
       log(selected, 'follow', 'team', `You added ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
+      toast(`${TEAMMATES.find((t) => t.id === id)?.name ?? id} added as a follower`)
     },
     onRemove: (id: string) => {
       if (id === ME) { followNow(selected, false); return }
       setTeamFollowers((p) => ({ ...p, [selected]: (p[selected] ?? []).filter((x) => x !== id) }))
       log(selected, 'follow', 'team', `You removed ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
+      toast(`${TEAMMATES.find((t) => t.id === id)?.name ?? id} removed as a follower`)
     },
   } : null
   // The eye (Follow / Unfollow) in a conversation's top bar, with its error mark when a request fails.
@@ -600,6 +608,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         </div>
         </div>
       )}
+      <Toasts items={toasts} onDone={dropToast} />
       {priority && <PriorityStyleSwitch value={priorityStyle} onChange={setPriorityStyle} />}
       <BellDot show={alerts.some((a) => { const e = findConv(a.convId); return !a.read && (!e || !revoked.includes(keyOf(e.inbox))) })} />
       {bellOpen && <NotificationsPanel alerts={alerts.filter((a) => { const e = findConv(a.convId); return !e || !revoked.includes(keyOf(e.inbox)) })} onOpen={openAlert} onToggleRead={(t) => setAlerts((prev) => prev.map((x) => (x.id === t.id ? { ...x, read: !x.read } : x)))} onMarkAllRead={() => setAlerts((prev) => prev.map((a) => ({ ...a, read: true })))} onClose={() => { closeBell(); setNavValue('conversations') }} />}
