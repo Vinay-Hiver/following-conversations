@@ -4,6 +4,7 @@ import { Checkbox } from '../Checkbox'
 import { SlaPill } from '../Sla'
 import type { SlaKind, SlaStatus } from '../Sla'
 import { Tag } from '../Tag'
+import { Tooltip } from '../Tooltip'
 import type { ChipColor } from '../Tag'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/iconData'
@@ -16,7 +17,7 @@ const channelIcons: Record<ConversationChannel, IconName> = { email: 'mailbox', 
 /** Voice cards have no message line, so no reply arrow. Every other channel shows it when the latest message was sent. */
 const noReplyArrow: ConversationChannel[] = ['voice']
 
-export type ConversationCardTag = { label: string; color?: ChipColor }
+export type ConversationCardTag = { label: string; color?: ChipColor; /** Icon shown before the label. */ icon?: IconName; /** Icon shown after the label. */ iconRight?: IconName; /** Shown in a tooltip when you hover the tag. */ tooltip?: string }
 export type ConversationCardSla = { kind: SlaKind; status: SlaStatus }
 
 export type ConversationCardProps = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onSelect'> & {
@@ -121,7 +122,10 @@ export function ConversationCard({
       {hasChips && (
         <div className="hot-conv-card__chips">
           {sla?.map((s) => <SlaPill key={s.kind} kind={s.kind} status={s.status} />)}
-          {tags?.map((t) => <Tag key={t.label} color={t.color}>{t.label}</Tag>)}
+          {tags?.map((t) => {
+            const tag = <Tag key={t.label} color={t.color} iconLeft={t.icon ? <Icon name={t.icon} size={14} /> : undefined} iconRight={t.iconRight ? <Icon name={t.iconRight} size={14} /> : undefined}>{t.label}</Tag>
+            return t.tooltip ? <Tooltip key={t.label} content={t.tooltip} placement="right" portal>{tag}</Tooltip> : tag
+          })}
           {!!moreCount && <span className="hot-conv-card__more">+{moreCount}</span>}
         </div>
       )}

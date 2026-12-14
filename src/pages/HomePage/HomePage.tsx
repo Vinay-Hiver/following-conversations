@@ -14,6 +14,7 @@ import { ConversationsSidebar } from '../../patterns/ConversationsSidebar'
 import type { ConversationsSidebarSection } from '../../patterns/ConversationsSidebar'
 import { channelViews, viewLibrary } from '../../patterns/ConversationsSidebar/data'
 import { sampleSections } from '../../patterns/ConversationsSidebar/sampleData'
+import { SummaryCard } from './SummaryCard'
 import { EmailConversation } from '../../patterns/EmailConversation'
 import type { EmailThreadMessage } from '../../patterns/EmailConversation'
 import { agentEmail, scheduleEmailReply } from '../../patterns/EmailConversation/emailThread'
@@ -23,6 +24,8 @@ import { PageLayout } from '../../patterns/PageLayout'
 import { EmptyState } from '../../patterns/EmptyState'
 import { Eye } from 'lucide-react' // Prototype only: HOT has no eye empty-state icon.
 import { Button } from '../../components/Button'
+import { Modal, ModalText } from '../../components/Modal'
+import { Textarea } from '../../components/Textarea'
 import { Tabs } from '../../components/Tabs'
 import { Tooltip } from '../../components/Tooltip'
 import { Icon } from '../../icons/Icon'
@@ -32,15 +35,17 @@ import { addReaction, agentMessage, deleteMessage, removeReaction, scheduleSlack
 import { HomeRightPanel } from './HomeRightPanel'
 import { NotificationsPanel } from './NotificationsPanel'
 import { BellDot } from './BellDot'
-import { FollowIcon, UnfollowIcon } from './FollowIcons'
+import { FilterIcon, FollowIcon, SettingsIcon, SortIcon, UnfollowIcon } from './FollowIcons'
 import { ActivityGroup } from './ActivityRow'
 import { ConversationMenu } from './ConversationMenu'
-import { FollowersButton, FollowersField, RosterPlacementSwitch } from './FollowersRoster'
+import { VoiceConversation } from './VoiceConversation'
+import { FollowersButton, FollowersField, PriorityStyleSwitch, RosterPlacementSwitch } from './FollowersRoster'
+import type { PriorityStyle } from './FollowersRoster'
 import type { RosterPlacement, Teammate } from './FollowersRoster'
 import type { ThreadActivity } from './ActivityRow'
 import type { HomePerson } from './HomeRightPanel'
 import type { FollowerAlert } from './NotificationsPanel'
-import { homeData } from './homeData'
+import { homeData, PRIORITY_SAMPLE_IDS } from './homeData'
 import type { HomeConversation, HomeData, HomeInbox, HomeStatus } from './homeData'
 
 const avatarColors: AvatarColor[] = ['violet', 'lightBlue', 'green', 'orange', 'purple', 'red', 'yellow', 'grey']
@@ -57,7 +62,7 @@ const chatThread = (c: HomeConversation, channel: ConversationChannel): ChatThre
   c.messages.map((m, i) => ({ id: String(i + 1), kind: 'message', from: m.from === 'customer' ? 'user' : 'agent', text: m.text, time: m.time, agentName: m.from === 'agent' ? 'Perry' : undefined, status: channel === 'whatsapp' && m.from === 'agent' ? m.status ?? 'sent' : undefined }))
 const slackThread = (c: HomeConversation): SlackThreadItem[] => c.messages.map((m, i) => ({ id: String(i + 1), from: m.from === 'customer' ? 'user' : 'agent', text: m.text, time: m.time, reactions: m.reactions }))
 const customerAddress = (c: HomeConversation) => c.email ?? `${c.name.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`
-/** The team's addresses. Alex is the signed-in user; Adam and Amy are teammates. */
+/** The team's addresses. Andy (id 'alex') is the signed-in user; Adam and Amy are teammates. */
 const agentAddress = { alex: 'alex@acme.com', adam: 'adam@acme.com', amy: 'amy@acme.com' } as const
 const agentAddresses: string[] = Object.values(agentAddress)
 /** Who answered a conversation: Alex on his own (Mine); otherwise Adam in the first inbox, Amy in the second. */
@@ -74,7 +79,7 @@ const SHOW_TOOLBAR_FOLLOW = false
 
 /** Teammates who can follow a conversation, and the shared inboxes each can access (by inbox key). Dwight has no Email access, Jim no chat channels. */
 const TEAMMATES: Teammate[] = [
-  { id: 'alex', name: 'Alex', color: 'violet', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'email01', 'voice'] },
+  { id: 'alex', name: 'Andy', color: 'violet', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'email01', 'voice'] },
   { id: 'adam', name: 'Adam', color: 'orange', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'email01', 'voice'] },
   { id: 'amy', name: 'Amy', color: 'green', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'email01', 'voice'] },
   { id: 'jim', name: 'Jim Halpert', color: 'lightBlue', inboxes: ['slack', 'email01', 'voice'] },
@@ -86,8 +91,14 @@ const SEED_FOLLOWERS: Record<string, string[]> = { 'email-15': ['adam'], 'email-
 
 /** The signed-in user, and the people in the Assignee and Co-assignee lists. */
 const ME = 'alex'
+/** Why each sample email was prioritised (dummy text for the line under Generate summary). */
+const PRIORITY_REASONS: Record<string, string> = {
+  'email-pri-0': 'the customer asks to speak to a manager',
+  'email-pri-1': 'the customer is threatening to cancel',
+  'email-pri-2': 'the customer wants the billing dispute escalated to a manager',
+}
 const NONE = 'none'
-const people: HomePerson[] = [{ value: ME, label: 'Alex (you)', color: 'violet' }, { value: 'adam', label: 'Adam', color: 'orange' }, { value: 'amy', label: 'Amy', color: 'green' }]
+const people: HomePerson[] = [{ value: ME, label: 'Andy (you)', color: 'violet' }, { value: 'adam', label: 'Adam', color: 'orange' }, { value: 'amy', label: 'Amy', color: 'green' }]
 
 /** Prototype only: follows, statuses, unseen marks, alerts and activity are kept in the browser, so they survive a reload. */
 const STORE = 'following-conversations-v2'
@@ -115,7 +126,7 @@ function sharedInboxItems(inboxes: HomeInbox[], countOf: (inbox: HomeInbox, view
 /**
  * The Home page of Hiver: Main nav, Conversations sidebar, the Conversation list of the chosen view, the conversation next to it, and the Right panel.
  * Everything it shows comes from `data` (see homeData.ts): the inboxes (channels) in the sidebar, their conversations and messages, and the custom fields.
- * Chat, WhatsApp, SMS, Slack and Email conversations can be read and answered (the customer replies a moment later). Voice shows its list only.
+ * Chat, WhatsApp, SMS, Slack and Email conversations can be read and answered (the customer replies a moment later). Voice shows the call: recording, summary and transcript.
  * Tags and All Views show no list.
  */
 export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /** Called with the id of the Main nav item that was pressed (for example `admin`), so a page above can switch to it. */ onNavChange?: (id: string) => void }) {
@@ -145,6 +156,10 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Followed conversations with activity the follower hasn't seen yet. Each counts once, however many messages arrived. Opening it clears it.
   const [unseen, setUnseen] = useState<string[]>(saved.unseen ?? [])
   // Internal activity on each inbox copy (Follow, Unfollow, status changes), oldest first. It shows inside the thread, after the message it followed.
+  // Your own instruction for what needs attention in Following. Saved only for this session; matching is not built yet.
+  const [priority, setPriority] = useState('')
+  const [priorityStyle, setPriorityStyle] = useState<PriorityStyle>('line')
+  const [priorityDraft, setPriorityDraft] = useState<string | null>(null)
   const [activity, setActivity] = useState<Record<string, ThreadActivity[]>>(saved.activity ?? {})
   const messageCount = (id: string) => emailThreads[id]?.length ?? slackThreads[id]?.length ?? threads[id]?.filter((m) => m.kind === 'message').length ?? 0
   const log = (id: string, kind: ThreadActivity['kind'], icon: IconName, text: string) => setActivity((p) => ({ ...p, [id]: [...(p[id] ?? []), { id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, kind, icon, text, time: nowLabel(), after: messageCount(id) }] }))
@@ -257,7 +272,10 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const myWorkEntries = accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => assigneeOf(c.id) === ME || coAssigneeOf(c.id) === ME).map((c) => ({ inbox: i, conv: c })))
   // Followed conversations you can reach, from every shared email inbox. Only Open and Pending show; a closed one stays followed but leaves the list.
   const followedEntries = followed.flatMap((id) => accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => c.id === id && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))))
-  const followingCount = followedEntries.filter((e) => unseen.includes(e.conv.id)).length
+  // A saved prioritization brings in a few sample emails that match it (dummy data), shown first in Following.
+  const prioritized = priority ? accessible.filter((i) => i.channel === 'email').flatMap((i) => i.conversations.filter((c) => PRIORITY_SAMPLE_IDS.includes(c.id) && followed.includes(c.id) && (statuses[c.id] ?? 'open') !== 'closed').map((c) => ({ inbox: i, conv: c }))) : []
+  const followingEntries = [...prioritized, ...followedEntries.filter((e) => !PRIORITY_SAMPLE_IDS.includes(e.conv.id) || !priority)]
+  const followingCount = followingEntries.filter((e) => unseen.includes(e.conv.id) || prioritized.includes(e)).length
   const sections = useMemo<ConversationsSidebarSection[]>(() => {
     const base = sampleSections(true, first ? [first.channel] : [])
     return base.map((sec, n) => {
@@ -312,7 +330,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   const isFollowing = view === FOLLOWING
   const isMyWork = myWorkViews.includes(view)
   const myWorkViewLabel = sections.flatMap((sec) => sec.items).flatMap((it) => it.views ?? []).find((v) => v.id === view)?.label
-  const personalEntries = isFollowing ? followedEntries : myWorkEntries
+  const personalEntries = isFollowing ? followingEntries : myWorkEntries
   const isPersonal = isFollowing || isMyWork
   // The open conversation and its inbox. In Following or My Work it can come from any email inbox, and stays open after Unfollow.
   const openEntry = inboxes.flatMap((i) => i.conversations.map((c) => ({ inbox: i, conv: c }))).find((e) => e.conv.id === selected)
@@ -327,7 +345,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Following and My Work cards look like the inbox cards: the latest message, no inbox, role or status chips.
   const listItems = isPersonal
     // In Following, the unread look is the follower's own unseen mark, not the shared inbox's read state.
-    ? withLatest(personalEntries.map(({ conv: c }) => toListItem(c)), latestFor).map((it) => (isFollowing ? { ...it, unread: unseen.includes(it.id) } : it))
+    ? withLatest(personalEntries.map(({ conv: c }) => toListItem(c)), latestFor).map((it) => (isFollowing ? { ...it, unread: unseen.includes(it.id) || (!!priority && PRIORITY_SAMPLE_IDS.includes(it.id)), tags: priority && PRIORITY_SAMPLE_IDS.includes(it.id) ? [priorityStyle === 'info' ? { label: 'Prioritized', color: 'red' as const, iconRight: 'info' as const, tooltip: `Prioritised because ${PRIORITY_REASONS[it.id]}` } : { label: 'Prioritized', color: 'red' as const, icon: 'ai' as const }] : it.tags } : it))
     : inbox ? withLatest(inView(inbox, currentView?.view.label).map(toListItem), latestFor) : []
   const color = avatarColors[Math.max(selectedIndex, 0) % avatarColors.length]
 
@@ -378,7 +396,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
           // The bell opens the follower alerts beside it; the page stays.
           if (id === 'notifications') { const open = !bellOpen; setBellOpen(open); setNavValue(open ? 'notifications' : 'conversations'); return }
           setBellOpen(false); setNavValue(id); onNavChange?.(id)
-        }} user={{ initial: 'A', name: 'Alex' }} userMenu={navSampleUserMenu} />}
+        }} user={{ initial: 'A', name: 'Andy' }} userMenu={navSampleUserMenu} />}
         sidebar={<ConversationsSidebar key={sidebarKey} sections={sections} value={view}
           onChange={go}
           // Opening an inbox lands on its first view.
@@ -435,6 +453,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         )}
         {(isPersonal ? personalEntries.length > 0 || noAccess : currentView) && inbox && channel && (
           <div style={{ display: 'flex', height: '100%' }}>
+            <div style={{ position: 'relative', display: 'flex', flex: 'none' }}>
             <ConversationList
               title={isFollowing ? 'Following' : isMyWork ? myWorkViewLabel ?? 'My Work' : currentView?.view.label ?? ''}
               icon={isFollowing ? 'view2' : undefined}
@@ -446,6 +465,19 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
               onIconClick={() => setSidebarCollapsed((c) => !c)}
               iconLabel={sidebarCollapsed ? 'Show the sidebar' : 'Hide the sidebar'}
             />
+            {/* Sort and Filter, top right of the Following list as in Unassigned. HOT's list header has no slot for them, so they sit over it (prototype only). */}
+            {isFollowing && (
+              <div style={{ position: 'absolute', top: 0, height: 44, right: 12, display: 'flex', alignItems: 'center', gap: 'var(--spacing1)' }}>
+                <Tooltip content="Followers settings" placement="bottom" portal>
+                  <span style={{ position: 'relative', display: 'inline-flex' }}>
+                    <Button iconOnly variant="ghost" size="xs" aria-label="Followers settings" onClick={() => setPriorityDraft(priority)}><SettingsIcon size={16} /></Button>
+                  </span>
+                </Tooltip>
+                <Tooltip content="Sort" placement="bottom" portal><Button iconOnly variant="ghost" size="xs" aria-label="Sort"><SortIcon /></Button></Tooltip>
+                <Tooltip content="Filter" placement="bottom" portal><Button iconOnly variant="ghost" size="xs" aria-label="Filter"><FilterIcon /></Button></Tooltip>
+              </div>
+            )}
+            </div>
             {noAccess && (
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <EmptyState icon="sharedinbox" title="You don't have access to this conversation" description="You no longer have access to its inbox, so it has been removed from Following. Ask an admin if you need it back." />
@@ -459,6 +491,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 messages={emailThreads[selected] ?? []}
                 after={rowsAfter(selected, (emailThreads[selected] ?? []).map((m) => m.id))}
                 actions={SHOW_TOOLBAR_FOLLOW ? followControls('top') : undefined}
+                belowSubject={<SummaryCard key={selected} firstMessage={(emailThreads[selected] ?? [])[0]?.body} reason={priority && priorityStyle === 'line' ? PRIORITY_REASONS[selected] : undefined} />}
                 onSend={(text) => {
                   const id = selected
                   setEmailThreads((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { ...agentEmail(text), email: agentAddress.alex }] }))
@@ -485,6 +518,16 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 onDelete={(mid) => setSlackThreads((prev) => ({ ...prev, [selected]: deleteMessage(prev[selected] ?? [], mid) }))}
               />
             )}
+            {channel === 'voice' && selectedConv?.voice && selected && !noAccess && (
+              <VoiceConversation
+                key={selected}
+                name={selectedConv.name}
+                voice={selectedConv.voice}
+                avatarColor={color}
+                assignedBy={assigneeOf(selected) === ME ? 'Jim Halpert' : undefined}
+                activity={activity[selected]}
+              />
+            )}
             {isChat(channel) && selectedConv && selected && (
               <ChatConversation
                 key={selected}
@@ -505,6 +548,32 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
           </div>
         )}
       </PageLayout>
+      {priorityDraft !== null && (
+        // HOT's Modal is only the dialog box, so it sits in a dimmed, centred overlay (prototype only).
+        <div role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <style>{`@keyframes fc-modal-dim { from { opacity: 0 } to { opacity: 0.4 } } @keyframes fc-modal-in { from { opacity: 0; transform: scale(0.96) } to { opacity: 1; transform: none } } @media (prefers-reduced-motion: reduce) { .fc-modal-dim, .fc-modal-in { animation: none !important } }`}</style>
+        <div className="fc-modal-dim" aria-hidden="true" onClick={() => setPriorityDraft(null)} style={{ position: 'absolute', inset: 0, background: 'var(--slateTextTitle)', opacity: 0.4, animation: 'fc-modal-dim 200ms cubic-bezier(0.16, 1, 0.3, 1)' }} />
+        <div className="fc-modal-in" style={{ position: 'relative', animation: 'fc-modal-in 280ms cubic-bezier(0.16, 1, 0.3, 1)' }}>
+        <Modal
+          title="Followers settings"
+          width={500}
+          onClose={() => setPriorityDraft(null)}
+          actions={<>
+            {/* A text link, not a button (HOT has no link button). */}
+            <button type="button" onClick={() => { setPriority(''); setFollowed((p) => p.filter((x) => !PRIORITY_SAMPLE_IDS.includes(x))); setPriorityDraft(null) }} style={{ marginRight: 'auto', padding: 0, border: 0, background: 'none', cursor: 'pointer', font: 'var(--text-body-md-regular)', color: 'var(--primaryBorderDefault)' }}>Turn off prioritization</button>
+            <Button variant="secondary" onClick={() => setPriorityDraft(null)}>Cancel</Button>
+            <Button variant="primary" disabled={!priorityDraft.trim()} onClick={() => { const t = priorityDraft.trim(); setPriority(t); if (t) { setFollowed((p) => [...PRIORITY_SAMPLE_IDS.filter((x) => !p.includes(x)), ...p]); setHasFollowed(true) } setPriorityDraft(null) }}>Save</Button>
+          </>}
+        >
+          <ModalText><span style={{ color: 'var(--slateTextBody)' }}>Describe the emails you want to prioritize</span></ModalText>
+          <div style={{ marginTop: -12 }}>
+            <Textarea fullWidth value={priorityDraft} onChange={(e) => setPriorityDraft(e.target.value)} placeholder="Customer is angry, asks for a refund, or wants to speak to a manager" helperText="Applies only to conversations you follow." />
+          </div>
+        </Modal>
+        </div>
+        </div>
+      )}
+      {priority && <PriorityStyleSwitch value={priorityStyle} onChange={setPriorityStyle} />}
       {SHOW_TOOLBAR_FOLLOW && <RosterPlacementSwitch value={placement} onChange={setPlacement} />}
       <BellDot show={alerts.some((a) => { const e = findConv(a.convId); return !a.read && (!e || !revoked.includes(keyOf(e.inbox))) })} />
       {bellOpen && <NotificationsPanel alerts={alerts.filter((a) => { const e = findConv(a.convId); return !e || !revoked.includes(keyOf(e.inbox)) })} onOpen={openAlert} onToggleRead={(t) => setAlerts((prev) => prev.map((x) => (x.id === t.id ? { ...x, read: !x.read } : x)))} onMarkAllRead={() => setAlerts((prev) => prev.map((a) => ({ ...a, read: true })))} onClose={() => { closeBell(); setNavValue('conversations') }} />}

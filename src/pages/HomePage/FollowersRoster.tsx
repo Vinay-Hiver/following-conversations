@@ -132,3 +132,15 @@ export function RosterPlacementSwitch({ value, onChange }: { value: RosterPlacem
     </div>
   )
 }
+
+export type PriorityStyle = 'line' | 'info'
+
+/** Prototype only: a floating control at the bottom right that switches how a prioritised email says why. */
+export function PriorityStyleSwitch({ value, onChange }: { value: PriorityStyle; onChange: (v: PriorityStyle) => void }) {
+  return (
+    <div style={{ position: 'fixed', right: 80, bottom: 20, zIndex: 50, display: 'flex', alignItems: 'center', gap: 'var(--spacing2)', padding: 'var(--spacing1) var(--spacing1) var(--spacing1) var(--spacing3)', border: '1px solid var(--slateBorderMild)', borderRadius: 'var(--radius8)', background: 'var(--slateSurfaceWhite)', boxShadow: '0 4px 12px color-mix(in srgb, var(--slateTextTitle) 12%, transparent)' }}>
+      <span className="text-body-sm-medium" style={{ color: 'var(--slateTextBody)', whiteSpace: 'nowrap' }}>Prioritised reason</span>
+      <Tabs variant="filled" tabs={[{ value: 'line', label: 'Line in thread' }, { value: 'info', label: 'Info on tag' }]} value={value} onChange={(v: string) => onChange(v as PriorityStyle)} />
+    </div>
+  )
+}

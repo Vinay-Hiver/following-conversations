@@ -56,6 +56,19 @@ export type HomeConversation = {
   slackChannel?: string
   /** Voice only: whether the call was incoming or outgoing. */
   call?: 'incoming' | 'outgoing'
+  /** Voice only: what the conversation shows (recording length, summary and transcript). */
+  voice?: HomeVoiceCall
+}
+
+/** The details of a call, shown in the Voice conversation. */
+export type HomeVoiceCall = {
+  phone: string
+  /** When the call happened, for example "Mar 11, 04:15 PM". */
+  time: string
+  /** Length of the recording, in seconds. */
+  duration: number
+  summary: string
+  transcript: { from: 'agent' | 'customer'; time: string; text: string }[]
 }
 
 export type HomeInbox = {
@@ -71,6 +84,9 @@ export type HomeData = {
   inboxes: HomeInbox[]
   customFields: CustomFieldValue[]
 }
+
+/** The sample emails that show in Following, prioritized, once a prioritization is saved. */
+export const PRIORITY_SAMPLE_IDS = ['email-pri-0', 'email-pri-1', 'email-pri-2']
 
 const customer = (text: string, time: string): HomeMessage => ({ from: 'customer', text, time })
 const agent = (text: string, time: string, status?: HomeMessage['status']): HomeMessage => ({ from: 'agent', text, time, status })
@@ -124,6 +140,10 @@ export const homeData: HomeData = {
         { id: 'email-15', name: 'Erin Hannon', date: 'Nov 13', assignee: 'alex', unread: true, subject: 'Invoice address is wrong', email: 'erin.hannon@example.com', messages: [customer('Hi,\n\nOur latest invoice still shows our old office address. Could you update it to 1725 Slough Avenue and resend?\n\nThanks,\nErin', 'Nov 13, 09:10 AM')] },
         { id: 'email-16', name: 'Darryl Philbin', date: 'Nov 13', assignee: 'alex', subject: 'Bulk import failed halfway', email: 'darryl.philbin@example.com', messages: [customer('Hello,\n\nI imported 2,000 contacts from a CSV and it stopped at 1,140 with no error. Can you tell me what went wrong?\n\nDarryl', 'Nov 13, 08:30 AM')] },
         { id: 'email-17', name: 'Holly Flax', date: 'Nov 12', assignee: 'alex', status: 'pending', subject: 'SSO setup for our team', email: 'holly.flax@example.com', messages: [customer('Hi there,\n\nWe would like to turn on single sign-on with Okta. What do you need from us?', 'Nov 12, 04:20 PM'), agent('Hi Holly,\n\nPlease send us your Okta metadata URL and we will set it up within a day.', 'Nov 12, 04:50 PM')] },
+        // Sample emails shown in Following once a prioritization is saved (assigned to a teammate, so they stay out of Mine).
+        { id: 'email-pri-0', name: 'Kelly Kapoor', date: 'Nov 14', unread: true, subject: 'Third time asking: I need a manager', email: 'kelly.kapoor@example.com', messages: [customer('Hi,\n\nThis is the third time I am writing about the missing export. Please have a manager call me today.\n\nKelly', 'Nov 14, 08:12 AM')] },
+        { id: 'email-pri-1', name: 'Stanley Hudson', date: 'Nov 14', unread: true, subject: 'Cancel unless someone senior responds', email: 'stanley.hudson@example.com', messages: [customer('Hello,\n\nIf I do not hear from someone senior by tomorrow I will cancel our plan and look at other providers.\n\nStanley', 'Nov 14, 09:40 AM')] },
+        { id: 'email-pri-2', name: 'Phyllis Vance', date: 'Nov 13', subject: 'Escalating the billing dispute', email: 'phyllis.vance@example.com', messages: [customer('Hi,\n\nCould you escalate my billing dispute to your manager? Nobody has replied since Monday.\n\nPhyllis', 'Nov 13, 04:05 PM')] },
         // Unassigned: nobody owns these yet.
         // The common email: Michael copied both inboxes, so it is in Inbox 01 (email-1) and Inbox 02 (email-14). Following one copy does not follow the other.
         { id: 'email-1', name: 'Michael Scott', date: 'Nov 13', assignee: 'none', subject: 'Charged twice for my renewal', email: 'michael.scott@example.com', messages: [customer('Hi Support,\n\nI was charged twice for my annual renewal. Could you check invoice #4821 and refund the duplicate?\n\nThanks,\nMichael', 'Nov 12, 09:20 AM'), agent('Hello Michael,\n\nThanks for flagging this. I have started a refund for the second charge. You will get a confirmation email shortly.', 'Nov 12, 09:45 AM'), customer('Thank you. How long will the refund take to show up?', 'Nov 12, 10:02 AM')] },
@@ -135,9 +155,34 @@ export const homeData: HomeData = {
     {
       id: 'voice', channel: 'voice', label: 'Voice',
       conversations: [
-        { id: 'voice-unassigned-0', name: 'Priya Nair', date: 'Mar 11', assignee: 'none', call: 'incoming', messages: [] },
-        { id: 'voice-mine-0', name: '+91 98765 43210', date: 'Mar 12', assignee: 'alex', call: 'incoming', messages: [] },
-        { id: 'voice-mine-1', name: 'Dakota Wilder', date: 'Mar 12', assignee: 'alex', call: 'incoming', messages: [] },
+        { id: 'voice-unassigned-0', name: 'Priya Nair', date: 'Mar 11', assignee: 'none', call: 'incoming', messages: [], voice: {
+          phone: '+1 (555) 018-7731', time: 'Mar 11, 04:15 PM', duration: 54,
+          summary: 'Priya wanted to upgrade her team from the Pro plan to Enterprise and asked about pricing for 40 seats. She would like a demo of the SLA and reporting features before deciding, and asked for someone from sales to call her back this week.',
+          transcript: [
+            { from: 'agent', time: '0:02', text: 'Thanks for calling Acme support, this is Perry. How can I help?' },
+            { from: 'customer', time: '0:07', text: 'Hi Perry, we are on the Pro plan and want to move to Enterprise. What would 40 seats cost?' },
+            { from: 'agent', time: '0:19', text: 'I can get you a quote. Would a demo of SLA and reporting help you decide?' },
+            { from: 'customer', time: '0:31', text: 'Yes please, and could someone from sales call me back this week?' },
+            { from: 'agent', time: '0:42', text: 'Of course. I will pass that on today.' },
+          ] } },
+        { id: 'voice-mine-0', name: '+91 98765 43210', date: 'Mar 12', assignee: 'alex', call: 'incoming', messages: [], voice: {
+          phone: '+91 98765 43210', time: 'Mar 12, 10:05 AM', duration: 38,
+          summary: 'The caller could not log in to the mobile app after a password reset and asked for a callback once the reset email arrives.',
+          transcript: [
+            { from: 'agent', time: '0:03', text: 'Acme support, how can I help?' },
+            { from: 'customer', time: '0:08', text: 'I reset my password but the app still will not let me in.' },
+            { from: 'agent', time: '0:20', text: 'Let me resend the reset email and check your account.' },
+            { from: 'customer', time: '0:31', text: 'Please call me back when it arrives.' },
+          ] } },
+        { id: 'voice-mine-1', name: 'Dakota Wilder', date: 'Mar 12', assignee: 'alex', call: 'incoming', messages: [], voice: {
+          phone: '+1 (555) 014-2290', time: 'Mar 12, 02:40 PM', duration: 71,
+          summary: 'Dakota asked to cancel a duplicate invoice and wants confirmation by email. They mentioned they may switch providers if it is charged again.',
+          transcript: [
+            { from: 'agent', time: '0:02', text: 'Thanks for calling Acme support, this is Perry.' },
+            { from: 'customer', time: '0:06', text: 'Hi, I was invoiced twice this month and need the second one cancelled.' },
+            { from: 'agent', time: '0:25', text: 'I can see it. I will cancel the duplicate and email you a confirmation.' },
+            { from: 'customer', time: '0:48', text: 'Thanks. If it happens again we will have to look at other providers.' },
+          ] } },
       ],
     },
   ],
