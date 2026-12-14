@@ -114,14 +114,19 @@ export function FollowControl({ following, busy, onToggle, open, onOpenChange, t
         <Tooltip content={following ? 'Unfollow' : 'Follow'} placement={tooltipPlacement} portal>
           <Button iconOnly variant={following ? 'secondary-filled' : 'ghost'} size="xs" disabled={busy} aria-label={following ? 'Unfollow' : 'Follow'} aria-pressed={following} onClick={onToggle}>{icon}</Button>
         </Tooltip>
-        <span className="fc-follow__divider" aria-hidden="true" />
-        {/* The roster opens from the left edge of the count; no tooltip while it is open. */}
-        <span ref={ref} className="fc-follow__count">
-          {(() => {
-            const count = <Button size="xs" variant={open ? 'secondary-filled' : 'ghost'} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => onOpenChange(!open)}>{rosterProps.followers.length}</Button>
-            return open ? count : <Tooltip content={label} placement={tooltipPlacement} portal>{count}</Tooltip>
-          })()}
-        </span>
+        {/* No followers: just the eye. The count (and the way into the roster from it) shows once someone follows. */}
+        {rosterProps.followers.length > 0 && (
+          <>
+            <span className="fc-follow__divider" aria-hidden="true" />
+            {/* The roster opens from the left edge of the count; no tooltip while it is open. */}
+            <span ref={ref} className="fc-follow__count">
+              {(() => {
+                const count = <Button size="xs" variant={open ? 'secondary-filled' : 'ghost'} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => onOpenChange(!open)}>{rosterProps.followers.length}</Button>
+                return open ? count : <Tooltip content={label} placement={tooltipPlacement} portal>{count}</Tooltip>
+              })()}
+            </span>
+          </>
+        )}
       </span>
       <Popover open={open} onClose={() => onOpenChange(false)} anchorRef={ref} placement="bottom-start">
         <FollowersPicker {...rosterProps} />

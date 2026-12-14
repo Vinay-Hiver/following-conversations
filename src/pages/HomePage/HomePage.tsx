@@ -81,7 +81,7 @@ const TEAMMATES: Teammate[] = [
   { id: 'dwight', name: 'Dwight Schrute', color: 'yellow', inboxes: ['chat', 'slack', 'whatsapp', 'sms', 'voice'] },
 ]
 /** Teammates who already follow some conversations when the prototype starts. */
-const SEED_FOLLOWERS: Record<string, string[]> = { 'email-15': ['adam'], 'email-16': ['amy', 'jim'], 'chat-mine-0': ['pam'] }
+const SEED_FOLLOWERS: Record<string, string[]> = { 'email-15': ['adam'], 'email-16': ['amy', 'jim'] }
 
 /** The signed-in user, and the people in the Assignee and Co-assignee lists. */
 const ME = 'alex'
