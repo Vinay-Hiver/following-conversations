@@ -112,8 +112,8 @@ export function FollowControl({ following, busy, onToggle, open, onOpenChange, t
   return (
     <>
       <span ref={boxRef} className="fc-follow">
-        <Tooltip content={following ? 'Unfollow' : 'Follow'} placement={tooltipPlacement} portal>
-          <Button iconOnly variant={following ? 'secondary-filled' : 'ghost'} size="xs" disabled={busy} aria-label={following ? 'Unfollow' : 'Follow'} aria-pressed={following} onClick={onToggle}>{icon}</Button>
+        <Tooltip content={following ? 'Unfollow conversation' : 'Follow conversation'} placement={tooltipPlacement} portal>
+          <Button iconOnly variant={following ? 'secondary-filled' : 'ghost'} size="xs" disabled={busy} aria-label={following ? 'Unfollow conversation' : 'Follow conversation'} aria-pressed={following} onClick={onToggle}>{icon}</Button>
         </Tooltip>
         {/* No followers: just the eye. The count (and the way into the roster from it) shows once someone follows. */}
         {rosterProps.followers.length > 0 && (
