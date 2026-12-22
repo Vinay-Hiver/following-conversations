@@ -50,7 +50,7 @@ function FollowersPicker({ followers, me, teammates, inboxKey, onAdd, onRemove, 
   }))
   const toggle = (id: string) => (followers.includes(id) ? onRemove(id) : onAdd(id))
   return (
-    <Dropdown className="fc-roster" variant="avatar" title="Followers" subtitle="Only showing teammates with inbox access. They'll see this in their Following tab." searchable searchPlaceholder="Search member"
+    <Dropdown className="fc-roster" variant="avatar" title="Followers" subtitle="Add users who have inbox access. They'll see this in their Following tab." searchable searchPlaceholder="Search member"
       options={options} value={followers} onChange={(v) => toggle(String(v))} />
   )
 }
