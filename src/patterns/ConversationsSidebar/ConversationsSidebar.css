@@ -88,6 +88,15 @@
 .hot-conv-sidebar__inbox:focus-visible .hot-conv-sidebar__slot .hot-conv-sidebar__count { visibility: hidden; }
 .hot-conv-sidebar__inbox[data-expanded='true'] .hot-conv-sidebar__chevron:not(.hot-conv-sidebar__chevron--static) { transform: rotate(90deg); }
 
+/* A row without views whose hover icon is a button: it takes the count's place on hover or keyboard focus */
+.hot-conv-sidebar__row--action { position: relative; }
+.hot-conv-sidebar__row-action { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; height: 34px; padding: 0 calc(var(--spacing1) + var(--spacing15)); border: 0; border-radius: var(--radius8); background: transparent; color: var(--slateTextBody); cursor: pointer; opacity: 0; }
+.hot-conv-sidebar__row--action:hover .hot-conv-sidebar__row-action,
+.hot-conv-sidebar__row--action:has(:focus-visible) .hot-conv-sidebar__row-action { opacity: 1; }
+.hot-conv-sidebar__row--action:hover .hot-conv-sidebar__count,
+.hot-conv-sidebar__row--action:has(:focus-visible) .hot-conv-sidebar__count { visibility: hidden; }
+.hot-conv-sidebar__row--action:hover .hot-conv-sidebar__item:not([aria-current='page']) { background: var(--slateSurfaceSlate150); }
+
 /* Views: indented under the inbox, with a thin line down the left */
 /* Opening and closing slides over 250ms, ease in and out. The views stay in the page but are hidden (and skipped by Tab) while closed. */
 .hot-conv-sidebar__views-wrap { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 250ms ease-in-out, visibility 0s linear 250ms; }

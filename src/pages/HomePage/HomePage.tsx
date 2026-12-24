@@ -28,18 +28,18 @@ import { Modal, ModalText } from '../../components/Modal'
 import { Textarea } from '../../components/Textarea'
 import { Tabs } from '../../components/Tabs'
 import { Tooltip } from '../../components/Tooltip'
-import { Icon } from '../../icons/Icon'
 import { SlackConversation } from '../../patterns/SlackConversation'
 import type { SlackThreadItem } from '../../patterns/SlackConversation'
 import { addReaction, agentMessage, deleteMessage, removeReaction, scheduleSlackReply } from '../../patterns/SlackConversation/slackThread'
 import { HomeRightPanel } from './HomeRightPanel'
 import { NotificationsPanel } from './NotificationsPanel'
 import { BellDot } from './BellDot'
-import { FilterIcon, FollowIcon, SettingsIcon, SortIcon, UnfollowIcon } from './FollowIcons'
+import { FilterIcon, SortIcon } from './FollowIcons'
 import { ActivityGroup } from './ActivityRow'
 import { ConversationMenu } from './ConversationMenu'
+import { ModalOverlay } from './ModalOverlay'
 import { VoiceConversation } from './VoiceConversation'
-import { FollowControl, PriorityStyleSwitch } from './FollowersRoster'
+import { FollowersModal, PriorityStyleSwitch } from './FollowersRoster'
 import { Toasts } from './Toast'
 import type { ToastItem } from './Toast'
 import type { PriorityStyle } from './FollowersRoster'
@@ -152,6 +152,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Teammates following each conversation besides you (your own follow is `followed`), and where the roster shows.
   const [teamFollowers, setTeamFollowers] = useState<Record<string, string[]>>(saved.followers ?? SEED_FOLLOWERS)
   const [rosterOpen, setRosterOpen] = useState(false)
+  const closeRoster = useCallback(() => setRosterOpen(false), [])
   // Toasts for follower changes.
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const toast = (text: string) => setToasts((p) => [...p, { id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text }])
@@ -187,6 +188,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Who owns each conversation. Assignment and following never start or stop each other.
   const [assignees, setAssignees] = useState<Record<string, string>>({})
   const [coAssignees, setCoAssignees] = useState<Record<string, string>>({})
+  // The right panel's tags on each conversation. Every one starts with Finance.
+  const [panelTags, setPanelTags] = useState<Record<string, string[]>>({})
   const startAssignee = useMemo(() => Object.fromEntries(inboxes.flatMap((i) => i.conversations.map((c) => [c.id, c.assignee ?? 'adam']))), [inboxes])
   const assigneeOf = (id: string) => assignees[id] ?? startAssignee[id] ?? 'adam'
   // The conversations a view lists: Mine is yours, Unassigned has no owner. Every other view is empty in this prototype.
@@ -201,38 +204,13 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Inboxes the signed-in user has lost access to. Following never grants access.
   const [revoked, setRevoked] = useState<string[]>([])
   const accessible = inboxes.filter((i) => !revoked.includes(keyOf(i)))
-  // Follow and Unfollow are saved for a moment; when one fails, the old state stays and Retry is offered.
-  const [failNext, setFailNext] = useState(false)
-  const [followBusy, setFollowBusy] = useState<string | null>(null)
-  const [followError, setFollowError] = useState<{ id: string; on: boolean } | null>(null)
-  const requestFollow = (id: string, on: boolean) => {
-    setFollowError(null)
-    setFollowBusy(id)
-    const fails = failNext
-    // Unfollowing from the Following tab removes it from view and moves to the next followed conversation.
+  // Follow and Unfollow happen straight away, with no confirmation.
+  const followNow = (id: string, on: boolean, quiet = false) => {
     const fromFollowing = !on && view === FOLLOWING
     const list = followedEntries.map((e) => e.conv.id)
     const at = list.indexOf(id)
     const next = list[at + 1] ?? list[at - 1]
-    window.setTimeout(() => {
-      setFollowBusy(null)
-      if (fails) { setFailNext(false); setFollowError({ id, on }); return }
-      // Only a real change is logged; a repeat that changes nothing adds no entry.
-      if (live.current.followed.includes(id) !== on) { log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation') }
-      if (!on) setUnseen((p) => p.filter((x) => x !== id))
-      setFollow(id, on)
-      if (fromFollowing) setSelected(next)
-    }, 600)
-  }
-  // No confirmation: Follow and Unfollow happen straight away.
-  const toggleFollow = requestFollow
-  // The roster checkbox applies at once (no simulated save), so it never lags behind the click.
-  const followNow = (id: string, on: boolean) => {
-    const fromFollowing = !on && view === FOLLOWING
-    const list = followedEntries.map((e) => e.conv.id)
-    const at = list.indexOf(id)
-    const next = list[at + 1] ?? list[at - 1]
-    if (live.current.followed.includes(id) !== on) { log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation') }
+    if (live.current.followed.includes(id) !== on) { log(id, 'follow', 'view2', on ? 'You followed this conversation' : 'You unfollowed this conversation'); if (!quiet) toast(on ? 'You followed this conversation' : 'You unfollowed this conversation') }
     if (!on) setUnseen((p) => p.filter((x) => x !== id))
     setFollow(id, on)
     if (fromFollowing) setSelected(next)
@@ -313,7 +291,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         if (it.id !== MY_WORK) return [it]
         const myWork = { ...it, defaultExpanded: true, count: String(myWorkEntries.length), views: it.views?.map((v) => ({ ...v, count: myWorkEntries.length })) }
         // The count is followed conversations with unseen activity, not every follow.
-        return hasFollowed ? [myWork, { id: FOLLOWING, label: 'Following', icon: 'view2' as const, count: followingCount ? String(followingCount) : undefined }] : [myWork]
+        return hasFollowed ? [myWork, { id: FOLLOWING, label: 'Following', icon: 'view2' as const, hoverIcon: 'settings3' as const, hoverIconLabel: 'Followers settings', count: followingCount ? String(followingCount) : undefined }] : [myWork]
       }) }
       return sec
     })
@@ -383,32 +361,33 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
     inboxKey: keyOf(inbox),
     addedByMe: myAdds[selected] ?? [],
     onAdd: (id: string) => {
-      if (id === ME) { followNow(selected, true); return }
+      if (id === ME) { followNow(selected, true, true); return }
       setTeamFollowers((p) => ({ ...p, [selected]: [...(p[selected] ?? []), id] }))
       setMyAdds((p) => ({ ...p, [selected]: [...(p[selected] ?? []), id] }))
       log(selected, 'follow', 'team', `You added ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
-      toast(`${TEAMMATES.find((t) => t.id === id)?.name ?? id} added as a follower`)
     },
     onRemove: (id: string) => {
-      if (id === ME) { followNow(selected, false); return }
+      if (id === ME) { followNow(selected, false, true); return }
       setTeamFollowers((p) => ({ ...p, [selected]: (p[selected] ?? []).filter((x) => x !== id) }))
       log(selected, 'follow', 'team', `You removed ${TEAMMATES.find((t) => t.id === id)?.name ?? id} as a follower`)
-      toast(`${TEAMMATES.find((t) => t.id === id)?.name ?? id} removed as a follower`)
     },
   } : null
-  // The eye (Follow / Unfollow) in a conversation's top bar, with its error mark when a request fails.
-  const followControls = (tip: 'top' | 'bottom') => selected && rosterProps ? (
-                  <>
-                    <FollowControl {...rosterProps} following={followed.includes(selected)} busy={followBusy === selected} onToggle={() => toggleFollow(selected, !followed.includes(selected))}
-                      open={rosterOpen} onOpenChange={setRosterOpen} tooltipPlacement={tip} icon={followed.includes(selected) ? <UnfollowIcon /> : <FollowIcon />} />
-                    {followError?.id === selected && (
-                      // No separate Retry: the eye button stays enabled and is the retry.
-                      <Tooltip content={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} placement={tip} portal>
-                        <span role="alert" aria-label={`Couldn't ${followError.on ? 'follow' : 'unfollow'} conversation. Try again`} style={{ display: 'inline-flex', color: 'var(--errorTextBody)' }}><Icon name="alerttriangle" size={16} /></span>
-                      </Tooltip>
-                    )}
-                  </>
-  ) : null
+  // Saving Manage followers shows one toast for everyone added and one for everyone removed, naming the first (you, if you're in it).
+  const toastFollowers = (added: string[], removed: string[]) => {
+    const say = (ids: string[], verb: 'added' | 'removed') => {
+      if (ids.length === 0) return
+      if (ids.length === 1 && ids[0] === ME) { toast(verb === 'added' ? 'You followed this conversation' : 'You unfollowed this conversation'); return }
+      const lead = ids.includes(ME) ? 'You' : TEAMMATES.find((t) => t.id === ids[0])?.name ?? ids[0]
+      const others = ids.length - 1
+      toast(others === 0 ? `${lead} ${verb} as a follower` : `${lead} and ${others} ${others === 1 ? 'other' : 'others'} ${verb} as followers`)
+    }
+    say(added, 'added')
+    say(removed, 'removed')
+  }
+  // Follow in the ⋮ menu, always offered, whoever the assignee and co-assignee are.
+  const follow = selected
+    ? { following: followed.includes(selected), onToggle: () => followNow(selected, !followed.includes(selected)) }
+    : undefined
 
   return (
     <div style={{ height: '100vh' }}>
@@ -422,6 +401,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         }} user={{ initial: 'A', name: 'Andy' }} userMenu={navSampleUserMenu} />}
         sidebar={<ConversationsSidebar key={sidebarKey} sections={sections} value={view}
           onChange={go}
+          // The settings icon on the Following row opens Followers settings.
+          onHoverIconClick={() => setPriorityDraft(priority)}
           // Opening an inbox lands on its first view.
           onExpandedChange={(id, open) => { const firstView = sections.flatMap((sec) => sec.items).find((i) => i.id === id)?.views?.[0]; if (open && firstView) go(firstView.id) }}
         />}
@@ -446,6 +427,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
           onAssigneeChange={(v) => selected && setAssignees((p) => ({ ...p, [selected]: v }))}
           coAssigneeValue={selected ? coAssigneeOf(selected) : NONE}
           onCoAssigneeChange={(v) => selected && setCoAssignees((p) => ({ ...p, [selected]: v }))}
+          tags={(selected && panelTags[selected]) || ['finance']}
+          onTagsChange={(t) => selected && setPanelTags((p) => ({ ...p, [selected]: t }))}
           otherInboxes={channel === 'email' ? otherInboxes : undefined}
           onOpenInbox={(label) => {
             // Go to that inbox, on the view that lists this email's copy (Mine or Unassigned), with the copy open.
@@ -499,11 +482,6 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
             {/* Sort and Filter, top right of the Following list as in Unassigned. HOT's list header has no slot for them, so they sit over it (prototype only). */}
             {isFollowing && (
               <div style={{ position: 'absolute', top: 0, height: 44, right: 12, display: 'flex', alignItems: 'center', gap: 'var(--spacing1)' }}>
-                <Tooltip content="Followers settings" placement="bottom" portal>
-                  <span style={{ position: 'relative', display: 'inline-flex' }}>
-                    <Button iconOnly variant="ghost" size="xs" aria-label="Followers settings" onClick={() => setPriorityDraft(priority)}><SettingsIcon size={16} /></Button>
-                  </span>
-                </Tooltip>
                 <Tooltip content="Sort" placement="bottom" portal><Button iconOnly variant="ghost" size="xs" aria-label="Sort"><SortIcon /></Button></Tooltip>
                 <Tooltip content="Filter" placement="bottom" portal><Button iconOnly variant="ghost" size="xs" aria-label="Filter"><FilterIcon /></Button></Tooltip>
               </div>
@@ -521,9 +499,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 inboxEmail={`${inbox.label.toLowerCase().replace(/\s+/g, '')}@acme.com`}
                 messages={emailThreads[selected] ?? []}
                 after={rowsAfter(selected, (emailThreads[selected] ?? []).map((m) => m.id))}
-                actions={followControls('top')}
                 showNewWindow={false}
-                endActions={<ConversationMenu email onManageFollowers={() => setRosterOpen(true)} />}
+                endActions={<ConversationMenu email follow={follow} followerCount={rosterProps?.followers.length} onManageFollowers={() => setRosterOpen(true)} />}
                 belowSubject={<SummaryCard key={selected} firstMessage={(emailThreads[selected] ?? [])[0]?.body} reason={priority && priorityStyle === 'line' ? PRIORITY_REASONS[selected] : undefined} />}
                 onSend={(text) => {
                   const id = selected
@@ -537,7 +514,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 key={selected}
                 name={selectedConv.name}
                 channelName={selectedConv.slackChannel ?? 'support'}
-                actions={<>{followControls('bottom')}<ConversationMenu onManageFollowers={() => setRosterOpen(true)} /></>}
+                actions={<ConversationMenu follow={follow} followerCount={rosterProps?.followers.length} onManageFollowers={() => setRosterOpen(true)} />}
                 avatarColor={color}
                 items={slackThreads[selected] ?? []}
                 after={rowsAfter(selected, (slackThreads[selected] ?? []).map((m) => m.id))}
@@ -559,7 +536,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 avatarColor={color}
                 assignedBy={assigneeOf(selected) === ME ? 'Jim Halpert' : undefined}
                 activity={activity[selected]}
-                followControl={followControls('bottom')}
+                follow={follow}
+                followerCount={rosterProps?.followers.length}
                 onManageFollowers={() => setRosterOpen(true)}
               />
             )}
@@ -568,7 +546,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
                 key={selected}
                 channel={channel}
                 name={selectedConv.name}
-                actions={<>{followControls('bottom')}<ConversationMenu onManageFollowers={() => setRosterOpen(true)} /></>}
+                actions={<ConversationMenu follow={follow} followerCount={rosterProps?.followers.length} onManageFollowers={() => setRosterOpen(true)} />}
                 avatarColor={color}
                 items={threads[selected] ?? []}
                 after={rowsAfter(selected, (threads[selected] ?? []).filter((m) => m.kind === 'message').map((m) => m.id))}
@@ -584,20 +562,15 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         )}
       </PageLayout>
       {priorityDraft !== null && (
-        // HOT's Modal is only the dialog box, so it sits in a dimmed, centred overlay (prototype only).
-        <div role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <style>{`@keyframes fc-modal-dim { from { opacity: 0 } to { opacity: 0.4 } } @keyframes fc-modal-in { from { opacity: 0; transform: scale(0.96) } to { opacity: 1; transform: none } } @media (prefers-reduced-motion: reduce) { .fc-modal-dim, .fc-modal-in { animation: none !important } }`}</style>
-        <div className="fc-modal-dim" aria-hidden="true" onClick={() => setPriorityDraft(null)} style={{ position: 'absolute', inset: 0, background: 'var(--slateTextTitle)', opacity: 0.4, animation: 'fc-modal-dim 200ms cubic-bezier(0.16, 1, 0.3, 1)' }} />
-        <div className="fc-modal-in" style={{ position: 'relative', animation: 'fc-modal-in 280ms cubic-bezier(0.16, 1, 0.3, 1)' }}>
+        <ModalOverlay onClose={() => setPriorityDraft(null)}>
         <Modal
           title="Followers settings"
           width={500}
           onClose={() => setPriorityDraft(null)}
+          // Saving an empty box turns prioritization off.
           actions={<>
-            {/* A text link, not a button (HOT has no link button). */}
-            <button type="button" onClick={() => { setPriority(''); setFollowed((p) => p.filter((x) => !PRIORITY_SAMPLE_IDS.includes(x))); setPriorityDraft(null) }} style={{ marginRight: 'auto', padding: 0, border: 0, background: 'none', cursor: 'pointer', font: 'var(--text-body-md-regular)', color: 'var(--primaryBorderDefault)' }}>Turn off prioritization</button>
             <Button variant="secondary" onClick={() => setPriorityDraft(null)}>Cancel</Button>
-            <Button variant="primary" disabled={!priorityDraft.trim()} onClick={() => { const t = priorityDraft.trim(); setPriority(t); if (t) { setFollowed((p) => [...PRIORITY_SAMPLE_IDS.filter((x) => !p.includes(x)), ...p]); setHasFollowed(true) } setPriorityDraft(null) }}>Save</Button>
+            <Button variant="primary" disabled={priorityDraft.trim() === priority} onClick={() => { const t = priorityDraft.trim(); setPriority(t); if (t) { setFollowed((p) => [...PRIORITY_SAMPLE_IDS.filter((x) => !p.includes(x)), ...p]); setHasFollowed(true) } else setFollowed((p) => p.filter((x) => !PRIORITY_SAMPLE_IDS.includes(x))); setPriorityDraft(null) }}>Save</Button>
           </>}
         >
           <ModalText><span style={{ color: 'var(--slateTextBody)' }}>Describe the emails you want to prioritize</span></ModalText>
@@ -605,9 +578,9 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
             <Textarea fullWidth value={priorityDraft} onChange={(e) => setPriorityDraft(e.target.value)} placeholder="Customer is angry, asks for a refund, or wants to speak to a manager" helperText="Applies only to conversations you follow." />
           </div>
         </Modal>
-        </div>
-        </div>
+        </ModalOverlay>
       )}
+      {rosterOpen && rosterProps && <FollowersModal {...rosterProps} onSaved={toastFollowers} onClose={closeRoster} />}
       <Toasts items={toasts} onDone={dropToast} />
       {priority && <PriorityStyleSwitch value={priorityStyle} onChange={setPriorityStyle} />}
       <BellDot show={alerts.some((a) => { const e = findConv(a.convId); return !a.read && (!e || !revoked.includes(keyOf(e.inbox))) })} />

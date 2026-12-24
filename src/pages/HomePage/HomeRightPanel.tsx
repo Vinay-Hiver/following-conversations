@@ -2,23 +2,30 @@ import { useRef, useState } from 'react'
 import { Button } from '../../components/Button'
 import { Dropdown } from '../../components/Dropdown'
 import { Popover } from '../../components/Popover'
-import { Tag } from '../../components/Tag'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/iconData'
 import type { AvatarColor } from '../../components/Avatar'
-import { AssigneeField, CoAssigneeField, CustomFieldsList, RightPanel, RightPanelSection, RightPanelTop, StatusField } from '../../patterns/RightPanel'
-import type { CustomFieldValue } from '../../patterns/RightPanel'
+import { AssigneeField, CoAssigneeField, CustomFieldsList, RightPanel, RightPanelSection, RightPanelTop, StatusField, TagsField } from '../../patterns/RightPanel'
+import type { CustomFieldValue, TagOption } from '../../patterns/RightPanel'
 import type { HomeStatus } from './homeData'
 
 /** A person in the Assignee and Co-assignee lists. */
 export type HomePerson = { value: string; label: string; color: AvatarColor }
 
+/** Every tag that can be added, as in HOT's example panel. */
+const TAG_OPTIONS: TagOption[] = [
+  { value: 'finance', label: 'Finance', color: 'violet' },
+  { value: 'billing', label: 'Billing', color: 'lightBlue' },
+  { value: 'high', label: 'High', color: 'red' },
+  { value: 'low', label: 'Low', color: 'green' },
+]
+
 /** A row of the right panel: [icon] [label] ... [value], with the panel's own classes (RightPanel.css). */
 function Row({ icon, label, children, link }: { icon: IconName; label: string; children?: React.ReactNode; link?: boolean }) {
   return (
     <div className="hot-rp-field">
-      <div className="hot-rp-field__label"><Icon name={icon} size={14} /><span>{label}</span></div>
-      <div className={`hot-rp-field__value${link ? ' hot-rp-field__value--link' : ''}`}>{children}</div>
+      <div className="hot-rp-field__label"><Icon name={icon} size={14} /><span title={label}>{label}</span></div>
+      <div className={`hot-rp-field__value${link ? ' hot-rp-field__value--link' : ''}`}>{typeof children === 'string' ? <span className="hot-rp-field__text" title={children}>{children}</span> : children}</div>
     </div>
   )
 }
@@ -79,10 +86,13 @@ export type HomeRightPanelProps = {
   onAssigneeChange: (value: string) => void
   coAssigneeValue: string
   onCoAssigneeChange: (value: string) => void
+  /** The values of the tags on the conversation. */
+  tags: string[]
+  onTagsChange: (tags: string[]) => void
 }
 
 /** The right panel of the Home page: the inbox, Follow (shared email), Assignee, Status, Tags, then Contact, Account, Related and Custom fields. */
-export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, status, onStatusChange, following, onFollowChange, followBusy, followError, otherInboxes, onRemoveFromInbox, onOpenInbox, people, followers, assignee, onAssigneeChange, coAssigneeValue, onCoAssigneeChange }: HomeRightPanelProps) {
+export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, status, onStatusChange, following, onFollowChange, followBusy, followError, otherInboxes, onRemoveFromInbox, onOpenInbox, people, followers, assignee, onAssigneeChange, coAssigneeValue, onCoAssigneeChange, tags, onTagsChange }: HomeRightPanelProps) {
   return (
     <RightPanel aria-label="Details" tabs={[{ id: 'shared-inbox', label: 'Shared Inbox', icon: 'sminbox' }]} customizeWidgets>
       <RightPanelTop title={otherInboxes?.length ? '' : inboxName}>
@@ -105,9 +115,7 @@ export function HomeRightPanel({ inboxName, coAssignee, customFields, contact, s
         {coAssignee && <CoAssigneeField people={people} value={coAssigneeValue} onChange={onCoAssigneeChange} />}
         {followers}
         <StatusField value={status} onChange={onStatusChange} />
-        <Row icon="tag" label="Tags">
-          <Tag color="violet" onRemove={() => {}} removeLabel="Remove Finance">Finance</Tag>
-        </Row>
+        <TagsField options={TAG_OPTIONS} value={tags} onChange={onTagsChange} />
       </RightPanelTop>
 
       <RightPanelSection id="contact" title="Contact" icon="contact" defaultExpanded>

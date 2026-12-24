@@ -1,0 +1,2 @@
+/* The ⋮ menu's rows are 36px tall; HOT's Dropdown rows are 40px (prototype only). */
+.fc-menu .hot-list-item { min-height: var(--spacing9); padding-block: var(--spacing15); }

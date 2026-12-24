@@ -15,12 +15,18 @@
 /* The line on the left, drawn over the sections so a section's hover fill does not cover it. It takes no width. It is the same line the Conversations sidebar has on its right. */
 .hot-right-panel::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; width: 1px; background: var(--slateBorderLight); pointer-events: none; }
 
-/* Fields: an icon and label on the left (120px), the value on the right */
-.hot-rp-fields { display: flex; flex-direction: column; }
-.hot-rp-field { display: flex; align-items: center; gap: var(--spacing3); min-height: var(--spacing9); }
-.hot-rp-field__label { display: flex; align-items: center; flex: none; gap: var(--spacing25); width: 108px; color: var(--slateTextSubtle); font: var(--text-body-md-regular); }
+/* Fields: an icon and label on the left (110px), the value on the right */
+.hot-rp-fields { display: flex; flex-direction: column; gap: var(--spacing1); } /* every row is 32px tall, with 4px between rows */
+/* Top aligned: when a value grows onto more lines, the label stays beside the first line. The label is as tall as a one-line row (32px) and centres its text, so one-line rows look the same as before. */
+.hot-rp-field { display: flex; align-items: flex-start; gap: var(--spacing3); min-height: var(--spacing8); }
+.hot-rp-field__label { display: flex; align-items: center; flex: none; min-height: var(--spacing8); gap: var(--spacing2); width: 110px; color: var(--slateTextSubtle); font: var(--text-body-md-regular); }
 .hot-rp-field__label svg { flex: none; }
-.hot-rp-field__value { box-sizing: border-box; display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--spacing2); min-width: 0; min-height: var(--spacing9); padding: var(--spacing2); border-radius: var(--radius6); color: var(--slateTextTitle); font: var(--text-body-md-regular); }
+/* A long label stays on one line and ends in "..." (the full text is the tooltip), the same as a long value */
+.hot-rp-field__label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hot-rp-field__value { box-sizing: border-box; display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--spacing2); min-width: 0; min-height: var(--spacing8); padding: var(--spacing15); border-radius: var(--radius6); color: var(--slateTextTitle); font: var(--text-body-md-regular); }
+/* A long plain value stays on one line and ends in an ellipsis (the full text is the tooltip). Chips (Tags) still wrap. */
+.hot-rp-field__value:not(:has(.hot-tag)) { flex-wrap: nowrap; }
+.hot-rp-field__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hot-rp-field__value--link { color: var(--primarySurfaceDefault); }
 
 /* The Status list is short, so it is 160px wide instead of the Dropdown's 260px */
@@ -41,14 +47,14 @@
 }
 .hot-rp-select:is(:hover, :focus-visible, [aria-expanded='true']) .hot-rp-select__chevron { display: inline-flex; }
 
-/* Top section. Its rows are 32px with 4px between them (the sub-sections' rows are 36px with none). */
-.hot-rp-top { display: flex; flex-direction: column; gap: var(--spacing4); padding: var(--spacing5); }
+/* Top section. Its rows are 32px with 4px between them, like the rows in every other section. */
+.hot-rp-top { display: flex; flex-direction: column; gap: var(--spacing4); padding: var(--spacing4); }
 .hot-rp-top .hot-rp-fields { gap: var(--spacing1); }
-.hot-rp-top .hot-rp-field { min-height: var(--spacing9); }
-/* Every field row in the top section is 36px tall, like the rows in the sections below. The select (Assignee, Status) is 32px and sits centred in it. */
-.hot-rp-top .hot-rp-field__value { min-height: var(--spacing9); padding: var(--spacing15); }
+.hot-rp-top .hot-rp-field { min-height: var(--spacing8); }
+/* The select (Assignee, Status) fills the 32px row. */
+.hot-rp-top .hot-rp-field__value { min-height: var(--spacing8); padding: var(--spacing15); }
 .hot-rp-top .hot-rp-field__value--select { padding: 0; }
-/* The labels up here are short and stay on one line: "Co-assignee" is 1px wider than the 108px label column and would break after the hyphen. */
+/* The labels up here are short and stay on one line: "Co-assignee" was 1px wider than the old 108px label column and would break after the hyphen. */
 .hot-rp-top .hot-rp-field__label span { white-space: nowrap; }
 .hot-rp-top__title { margin: 0; min-height: 21px; font: var(--text-body-md-medium); color: var(--slateTextBody); }
 
@@ -81,9 +87,9 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--spacing2);
+  gap: var(--spacing2); /* icon to title, the same as icon to label in the rows below */
   min-width: 0;
-  padding: 15px var(--spacing5) var(--spacing3); /* 49px tall in Figma */
+  padding: var(--spacing3) var(--spacing4); /* 12px above and below the 22px icon box: the header is 46px tall */
   border: 0;
   background: transparent;
   color: inherit;
@@ -91,29 +97,31 @@
   text-align: left;
   cursor: pointer;
 }
-.hot-rp-section__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; }
+/* The icon box is as wide as the 14px icons in the rows below (the 16px section icon is centred on it), so the two line up. The drag handle takes exactly this box on hover. */
+.hot-rp-section__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--iconSize14); height: 22px; transition: opacity 100ms ease-in-out; }
+.hot-rp-section__icon svg { flex: none; }
 .hot-rp-section__title { flex: 1; min-width: 0; }
 .hot-rp-section__chevron { display: inline-flex; flex: none; transition: transform 250ms ease-in-out; }
 .hot-rp-section[data-open='true'] .hot-rp-section__chevron { transform: rotate(90deg); }
 .hot-rp-section__toggle:focus-visible { outline: var(--spacing05) solid var(--primaryBorderDefault); outline-offset: -2px; }
 
-/* Open or closed, a section turns light grey on hover and shows the drag handle on the left. The handle is the only part that starts a drag. */
+/* Open or closed, a section turns light grey on hover and the drag handle takes the place of its icon. The handle is the only part that starts a drag. */
 .hot-rp-section__grip {
   position: absolute;
-  left: var(--spacing1);
-  top: 50%;
+  left: var(--spacing4); /* the same box as the section icon: it replaces the icon on hover */
+  top: var(--spacing3);
+  z-index: 1; /* above the faded-out section icon, which would otherwise catch the pointer (opacity below 1 stacks it over the handle) */
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--iconSizeSm);
-  height: var(--iconSizeSm);
+  width: var(--iconSize14);
+  height: 22px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--slateSurfaceDark600);
   opacity: 0;
-  transform: translateY(-50%);
-  transition: opacity 150ms ease;
+  transition: opacity 100ms ease-in-out;
   cursor: grab;
   touch-action: none;
 }
@@ -122,17 +130,28 @@
 .hot-rp-section__header:is(:hover, [data-force-state='hover']) { background: var(--slateSurfaceSubtle100Hover); }
 .hot-rp-section__header:is(:hover, [data-force-state='hover']) .hot-rp-section__grip,
 .hot-rp-sortable--dragging .hot-rp-section__grip { opacity: 1; }
+/* The section icon gives way to the handle (only sections that can be dragged have one) */
+.hot-rp-section__header:is(:hover, [data-force-state='hover']):has(.hot-rp-section__grip) .hot-rp-section__icon,
+.hot-rp-section__header:has(.hot-rp-section__grip:focus-visible) .hot-rp-section__icon,
+.hot-rp-sortable--dragging .hot-rp-section__icon { opacity: 0; }
 .hot-rp-sortable--dragging .hot-rp-section__header { background: var(--slateSurfaceSubtle100Hover); }
 
 /* Open and close: slides over 250ms, ease in and out. Closed content is hidden and skipped by Tab. */
 .hot-rp-section__wrap { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 250ms ease-in-out, visibility 0s linear 250ms; }
 .hot-rp-section__wrap[data-open='true'] { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 250ms ease-in-out, visibility 0s; }
 .hot-rp-section__body { min-height: 0; overflow: hidden; }
-.hot-rp-section__inner { padding: 0 var(--spacing5) var(--spacing4); } /* the padding lives inside, so it slides with the rest */
-@media (prefers-reduced-motion: reduce) { .hot-rp-section__wrap, .hot-rp-section__chevron { transition: none; } }
+.hot-rp-section__inner { padding: 0 var(--spacing4) var(--spacing4); } /* the padding lives inside, so it slides with the rest */
+@media (prefers-reduced-motion: reduce) { .hot-rp-section__wrap, .hot-rp-section__chevron, .hot-rp-section__icon, .hot-rp-section__grip { transition: none; } }
 
-/* A value row that holds chips (22px tall) is 36px tall, as in Figma. */
-.hot-rp-field__value:has(.hot-tag) { padding-block: 7px; }
+/* Tags wrap onto more lines instead of being cut off at the panel edge (top fields are otherwise one 32px line) */
+.hot-rp-top .hot-rp-field--tags { height: auto; align-items: flex-start; }
+.hot-rp-top .hot-rp-field--tags .hot-rp-field__label { min-height: var(--spacing8); }
+.hot-rp-top .hot-rp-field--tags .hot-rp-field__value { height: auto; flex-wrap: wrap; row-gap: var(--spacing1); padding: var(--spacing15); overflow: visible; }
+/* Tags: the "Add" chip is a plain button around a Tag */
+.hot-rp-tags__add { padding: 0; border: 0; background: transparent; cursor: pointer; }
+
+/* A value row that holds chips (22px tall) is 32px tall: the chips sit centred in the 32px minimum (5px above and below); wrapped chips get 4px above and below. */
+.hot-rp-field__value:has(.hot-tag) { padding-block: var(--spacing1); }
 
 /* Activity & Notes (Figma: 88px note area, then days with a divider and a list) */
 .hot-rp-activity { display: flex; flex-direction: column; }
@@ -204,7 +223,7 @@
 .hot-rp-cf-value:hover, .hot-rp-cf-value:focus-visible { background: var(--slateSurfaceSubtle100Hover); outline: none; }
 .hot-rp-cf-value__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hot-rp-cf-value__empty { color: var(--slateTextDisabled); }
-.hot-rp-cf-edit { display: flex; align-items: center; flex: 1; min-width: 0; min-height: var(--spacing9); }
+.hot-rp-cf-edit { display: flex; align-items: center; flex: 1; min-width: 0; min-height: var(--spacing8); }
 
 /* The calendar (react-day-picker), coloured with our tokens */
 .hot-rp-cf-calendar {

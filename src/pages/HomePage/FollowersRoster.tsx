@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { Avatar } from '../../components/Avatar'
 import type { AvatarColor } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Checkbox'
 import { Dropdown } from '../../components/Dropdown'
 import type { DropdownOption } from '../../components/Dropdown'
+import { Input } from '../../components/Input'
+import { Modal } from '../../components/Modal'
 import { Popover } from '../../components/Popover'
 import { Tabs } from '../../components/Tabs'
 import { Tooltip } from '../../components/Tooltip'
 import { Icon } from '../../icons/Icon'
+import { ModalOverlay } from './ModalOverlay'
 import './FollowersRoster.css'
 
 /** A teammate who can follow a conversation. `inboxes` are the keys of the shared inboxes they can access. */
@@ -100,39 +102,50 @@ export function FollowersField(props: FollowersProps) {
 }
 
 /**
- * The Follow control in a conversation's top bar: one bordered container holding the eye and the follower count.
- * The eye follows or unfollows you in one click; the count opens the roster (so does "Manage followers" in the ⋮ menu).
+ * The "Manage followers" popup, opened from the ⋮ menu. Ticks are a draft: Save applies them, Cancel, Escape or a click outside
+ * drops them.
  */
-export function FollowControl({ following, busy, onToggle, open, onOpenChange, tooltipPlacement, icon, ...rosterProps }: FollowersProps & {
-  following: boolean; busy?: boolean; onToggle: () => void; open: boolean; onOpenChange: (open: boolean) => void; tooltipPlacement: 'top' | 'bottom'; icon: ReactNode
-}) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const boxRef = useRef<HTMLSpanElement>(null)
-  const label = `${rosterProps.followers.length} ${rosterProps.followers.length === 1 ? 'follower' : 'followers'}`
+export function FollowersModal({ followers, me, teammates, inboxKey, onAdd, onRemove, addedByMe = [], onSaved, onClose }: FollowersProps & { onSaved?: (added: string[], removed: string[]) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(followers)
+  const [query, setQuery] = useState('')
+  const locked = (id: string) => followers.includes(id) && id !== me && !addedByMe.includes(id)
+  const everyone = teammates.filter((t) => t.inboxes.includes(inboxKey))
+  const people = everyone.filter((t) => nameOf(t, me).toLowerCase().includes(query.trim().toLowerCase()))
+  // As tall as the full list (36px rows, 2px apart), up to 8 rows, then it scrolls. Searching doesn't change it.
+  const listHeight = Math.min(everyone.length, 8) * 38 - 2
+  const added = draft.filter((id) => !followers.includes(id))
+  const removed = followers.filter((id) => !draft.includes(id))
+  const toggle = (id: string) => setDraft((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (
-    <>
-      <span ref={boxRef} className="fc-follow">
-        <Tooltip content={following ? 'Unfollow conversation' : 'Follow conversation'} placement={tooltipPlacement} portal>
-          <Button iconOnly variant={following ? 'secondary-filled' : 'ghost'} size="xs" disabled={busy} aria-label={following ? 'Unfollow conversation' : 'Follow conversation'} aria-pressed={following} onClick={onToggle}>{icon}</Button>
-        </Tooltip>
-        {/* No followers: just the eye. The count (and the way into the roster from it) shows once someone follows. */}
-        {rosterProps.followers.length > 0 && (
-          <>
-            <span className="fc-follow__divider" aria-hidden="true" />
-            {/* The roster opens from the left edge of the count; no tooltip while it is open. */}
-            <span ref={ref} className="fc-follow__count">
-              {(() => {
-                const count = <Button size="xs" variant={open ? 'secondary-filled' : 'ghost'} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => onOpenChange(!open)}>{rosterProps.followers.length}</Button>
-                return open ? count : <Tooltip content={label} placement={tooltipPlacement} portal>{count}</Tooltip>
-              })()}
-            </span>
-          </>
-        )}
-      </span>
-      <Popover open={open} onClose={() => onOpenChange(false)} anchorRef={rosterProps.followers.length > 0 ? ref : boxRef} placement="bottom-start">
-        <FollowersPicker {...rosterProps} />
-      </Popover>
-    </>
+    <ModalOverlay onClose={onClose}>
+      <Modal
+        title="Manage followers"
+        className="fc-manage-modal"
+        onClose={onClose}
+        actions={<>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={added.length + removed.length === 0} onClick={() => { added.forEach(onAdd); removed.forEach(onRemove); onSaved?.(added, removed); onClose() }}>Save</Button>
+        </>}
+      >
+        <div className="fc-manage">
+          <p className="fc-manage__note">Add users who have inbox access. They'll see this in their Following tab.</p>
+          <Input search size="sm" fullWidth autoFocus placeholder="Search member" aria-label="Search member" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div role="group" aria-label="Followers" className="fc-manage__list" style={{ height: listHeight }}>
+            {people.length === 0 && <p className="fc-picker__empty">No members found</p>}
+            {people.map((t) => {
+              const row = (
+                <label className={`fc-picker__row${locked(t.id) ? ' is-locked' : ''}`}>
+                  <Checkbox checked={draft.includes(t.id)} disabled={locked(t.id)} onChange={() => toggle(t.id)} aria-label={nameOf(t, me)} />
+                  <span className="fc-picker__name">{nameOf(t, me)}</span>
+                </label>
+              )
+              // You can only remove followers you added (and yourself); hovering the row says why.
+              return <div key={t.id} className="fc-manage__item">{locked(t.id) ? <Tooltip content="You can only remove followers you added." placement="top" portal>{row}</Tooltip> : row}</div>
+            })}
+          </div>
+        </div>
+      </Modal>
+    </ModalOverlay>
   )
 }
 

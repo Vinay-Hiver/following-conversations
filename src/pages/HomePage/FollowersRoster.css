@@ -10,12 +10,15 @@
 .fc-picker__head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--spacing3) var(--spacing3) 0; }
 .fc-picker__note { flex: none; margin: 0; padding: var(--spacing2) var(--spacing3) 0; font: var(--text-body-sm-regular); color: var(--slateTextSubtle); }
 .fc-picker__sub { display: block; font: var(--text-body-sm-regular); color: var(--slateTextSubtle); }
-/* The eye and the follower count share one bordered container. */
-.fc-follow { display: inline-flex; align-items: center; padding: 1px; border: 1px solid var(--slateBorderMild); border-radius: var(--radius6); }
-.fc-follow__divider { align-self: stretch; width: 1px; margin: var(--spacing1) 1px; background: var(--slateBorderMild); }
-
 /* The roster is wider than the standard 260px dropdown so its note fits in two lines. */
 .hot-dropdown.fc-roster { width: 300px; }
-/* The count has a fixed width, wide enough for two digits, so it doesn't jump as followers are added. */
-.fc-follow__count { display: inline-flex; }
-.fc-follow__count button { box-sizing: border-box; width: 28px; padding-left: 0; padding-right: 0; justify-content: center; }
+
+/* The Manage followers popup. The list keeps its height while searching, so the popup doesn't jump. */
+/* HOT modals are 400 or 500 wide and set it inline, so this 450 has to override it (prototype only). */
+.fc-manage-modal { width: 450px !important; }
+.fc-manage { display: flex; flex-direction: column; gap: var(--spacing3); }
+.fc-manage__note { margin: 0; font: var(--text-body-md-regular); color: var(--slateTextBody); }
+.fc-manage__list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; margin: 0 calc(-1 * var(--spacing2)); }
+.fc-manage__item, .fc-manage__item > * { display: block; width: 100%; }
+.fc-manage__item .fc-picker__row { box-sizing: border-box; display: flex; min-height: 36px; }
+.fc-manage__item .fc-picker__row.is-locked { cursor: not-allowed; }

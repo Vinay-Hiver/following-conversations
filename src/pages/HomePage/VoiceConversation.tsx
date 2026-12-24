@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { Pause, Play, Volume2 } from 'lucide-react'
 import { Avatar } from '../../components/Avatar'
 import type { AvatarColor } from '../../components/Avatar'
@@ -8,6 +7,7 @@ import { Icon } from '../../icons/Icon'
 import { ActivityGroup } from './ActivityRow'
 import type { ThreadActivity } from './ActivityRow'
 import { ConversationMenu } from './ConversationMenu'
+import type { FollowAction } from './ConversationMenu'
 import type { HomeVoiceCall } from './homeData'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -17,7 +17,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  * an AI summary and a collapsible transcript, and the activity under it. Play, pause and volume have no HOT icon,
  * so they use lucide's (prototype only). The recording is simulated: the bar just counts up.
  */
-export function VoiceConversation({ name, voice, avatarColor, assignedBy, activity, followControl, onManageFollowers }: {
+export function VoiceConversation({ name, voice, avatarColor, assignedBy, activity, follow, followerCount, onManageFollowers }: {
   name: string
   voice: HomeVoiceCall
   avatarColor?: AvatarColor
@@ -26,7 +26,9 @@ export function VoiceConversation({ name, voice, avatarColor, assignedBy, activi
   /** Follow, Unfollow and status events for this conversation. */
   activity?: ThreadActivity[]
   /** The Follow control, shown before the ⋮ menu. */
-  followControl?: ReactNode
+  follow?: FollowAction
+  /** How many people follow it, shown in the ⋮ menu. */
+  followerCount?: number
   /** Opens the follower roster from the ⋮ menu. */
   onManageFollowers?: () => void
 }) {
@@ -54,7 +56,7 @@ export function VoiceConversation({ name, voice, avatarColor, assignedBy, activi
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--slateSurfaceSubtle)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 49, boxSizing: 'border-box', padding: '0 var(--spacing4)', background: 'var(--slateSurfaceWhite)', borderBottom: '1px solid var(--slateBorderLight)' }}>
         <h2 className="text-body-md-semibold" style={{ margin: 0, color: 'var(--slateTextTitle)' }}>Voice call with {name}</h2>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--spacing2)' }}>{followControl}<ConversationMenu onManageFollowers={onManageFollowers} /></span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--spacing2)' }}><ConversationMenu follow={follow} followerCount={followerCount} onManageFollowers={onManageFollowers} /></span>
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: 'var(--spacing3)' }}>
         <div style={{ background: 'var(--slateSurfaceWhite)', border: '1px solid var(--slateBorderLight)', borderRadius: 'var(--radius8)' }}>
