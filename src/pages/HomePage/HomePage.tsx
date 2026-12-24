@@ -35,7 +35,7 @@ import { addReaction, agentMessage, deleteMessage, removeReaction, scheduleSlack
 import { HomeRightPanel } from './HomeRightPanel'
 import { NotificationsPanel } from './NotificationsPanel'
 import { BellDot } from './BellDot'
-import { FilterIcon, FollowIcon, SettingsIcon, SortIcon, UnfollowIcon } from './FollowIcons'
+import { FilterIcon, FollowIcon, SortIcon, UnfollowIcon } from './FollowIcons'
 import { ActivityGroup } from './ActivityRow'
 import { ConversationMenu } from './ConversationMenu'
 import { VoiceConversation } from './VoiceConversation'
@@ -313,7 +313,7 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         if (it.id !== MY_WORK) return [it]
         const myWork = { ...it, defaultExpanded: true, count: String(myWorkEntries.length), views: it.views?.map((v) => ({ ...v, count: myWorkEntries.length })) }
         // The count is followed conversations with unseen activity, not every follow.
-        return hasFollowed ? [myWork, { id: FOLLOWING, label: 'Following', icon: 'view2' as const, count: followingCount ? String(followingCount) : undefined }] : [myWork]
+        return hasFollowed ? [myWork, { id: FOLLOWING, label: 'Following', icon: 'view2' as const, hoverIcon: 'settings3' as const, hoverIconLabel: 'Followers settings', count: followingCount ? String(followingCount) : undefined }] : [myWork]
       }) }
       return sec
     })
@@ -422,6 +422,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
         }} user={{ initial: 'A', name: 'Andy' }} userMenu={navSampleUserMenu} />}
         sidebar={<ConversationsSidebar key={sidebarKey} sections={sections} value={view}
           onChange={go}
+          // The settings icon on the Following row opens Followers settings.
+          onHoverIconClick={() => setPriorityDraft(priority)}
           // Opening an inbox lands on its first view.
           onExpandedChange={(id, open) => { const firstView = sections.flatMap((sec) => sec.items).find((i) => i.id === id)?.views?.[0]; if (open && firstView) go(firstView.id) }}
         />}
@@ -499,11 +501,6 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
             {/* Sort and Filter, top right of the Following list as in Unassigned. HOT's list header has no slot for them, so they sit over it (prototype only). */}
             {isFollowing && (
               <div style={{ position: 'absolute', top: 0, height: 44, right: 12, display: 'flex', alignItems: 'center', gap: 'var(--spacing1)' }}>
-                <Tooltip content="Followers settings" placement="bottom" portal>
-                  <span style={{ position: 'relative', display: 'inline-flex' }}>
-                    <Button iconOnly variant="ghost" size="xs" aria-label="Followers settings" onClick={() => setPriorityDraft(priority)}><SettingsIcon size={16} /></Button>
-                  </span>
-                </Tooltip>
                 <Tooltip content="Sort" placement="bottom" portal><Button iconOnly variant="ghost" size="xs" aria-label="Sort"><SortIcon /></Button></Tooltip>
                 <Tooltip content="Filter" placement="bottom" portal><Button iconOnly variant="ghost" size="xs" aria-label="Filter"><FilterIcon /></Button></Tooltip>
               </div>

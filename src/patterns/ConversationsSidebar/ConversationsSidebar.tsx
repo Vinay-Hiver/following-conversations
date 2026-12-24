@@ -26,8 +26,10 @@ export type ConversationsSidebarItem = {
   views?: ConversationsSidebarView[]
   /** An inbox starts open when this is set. */
   defaultExpanded?: boolean
-  /** Shows this icon on hover, in the place of the arrow (for example `settings3` on My Work). It is for display only. */
+  /** Shows this icon on hover, in the place of the arrow (for example `settings3` on My Work). It is for display only, unless the row has no views and `hoverIconLabel` is set. */
   hoverIcon?: IconName
+  /** For a row without views: makes `hoverIcon` a button with this name, which calls `onHoverIconClick`. */
+  hoverIconLabel?: string
 }
 
 export type ConversationsSidebarSection = {
@@ -51,6 +53,8 @@ export type ConversationsSidebarProps = {
   onCreateMenu?: () => void
   /** Called when an inbox opens or closes. */
   onExpandedChange?: (id: string, expanded: boolean) => void
+  /** Called with the item's id when its hover icon button is pressed. */
+  onHoverIconClick?: (id: string) => void
   /** Storybook only: pins the hover look on one item or view, by `id`. */
   forceHoverId?: string
   className?: string
@@ -60,7 +64,7 @@ function ItemIcon({ icon }: { icon: IconName }) {
   return <Icon name={icon} size={16} />
 }
 
-export function ConversationsSidebar({ title = 'Conversations', sections, value, onChange, onSearch, onCreate, onCreateMenu, onExpandedChange, forceHoverId, className }: ConversationsSidebarProps) {
+export function ConversationsSidebar({ title = 'Conversations', sections, value, onChange, onSearch, onCreate, onCreateMenu, onExpandedChange, onHoverIconClick, forceHoverId, className }: ConversationsSidebarProps) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(sections.flatMap((sec) => sec.items.filter((i) => i.defaultExpanded).map((i) => i.id))))
   const toggle = (id: string) => {
     const next = new Set(expanded)
@@ -97,7 +101,7 @@ export function ConversationsSidebar({ title = 'Conversations', sections, value,
                 const hover = item.id === forceHoverId && item.id !== value ? 'hover' : undefined
                 if (!item.views) {
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} className={item.hoverIcon && item.hoverIconLabel ? 'hot-conv-sidebar__row--action' : undefined}>
                       <button
                         type="button"
                         className={`hot-conv-sidebar__item${section.title ? ' hot-conv-sidebar__item--grouped' : ''}`}
@@ -112,6 +116,11 @@ export function ConversationsSidebar({ title = 'Conversations', sections, value,
                         </span>
                         {item.count && <span className="hot-conv-sidebar__count">{item.count}</span>}
                       </button>
+                      {item.hoverIcon && item.hoverIconLabel && (
+                        <button type="button" className="hot-conv-sidebar__row-action" aria-label={item.hoverIconLabel} title={item.hoverIconLabel} onClick={() => onHoverIconClick?.(item.id)}>
+                          <Icon name={item.hoverIcon} size={16} />
+                        </button>
+                      )}
                     </li>
                   )
                 }
