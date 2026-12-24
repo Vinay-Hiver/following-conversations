@@ -85,7 +85,7 @@ export function CustomField({ field, empty = 'Empty', onChange }: { field: Custo
   const change = onChange ?? (() => {})
   return (
     <div className="hot-rp-field">
-      <div className="hot-rp-field__label"><Icon name={icons[field.kind]} size={14} /><span className="hot-rp-cf-label">{field.label}</span></div>
+      <div className="hot-rp-field__label"><Icon name={icons[field.kind]} size={14} /><span className="hot-rp-cf-label" title={field.label}>{field.label}</span></div>
       {field.kind === 'date' ? <EditableDate field={field} empty={empty} onChange={change} /> : <EditableText field={field} empty={empty} onChange={change} />}
     </div>
   )

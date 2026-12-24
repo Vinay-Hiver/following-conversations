@@ -74,6 +74,8 @@ export function PriorityPage({ onNavigateHome }: { onNavigateHome?: () => void }
   const [expandedMessages, setExpandedMessages] = useState<Record<string, boolean>>({})
   const [replyOpen, setReplyOpen] = useState(false)
   const [simulatedReplySent, setSimulatedReplySent] = useState(false)
+  // The right panel's tags on each conversation. Every one starts with Finance.
+  const [panelTags, setPanelTags] = useState<Record<string, string[]>>({})
   const [teamFollowers, setTeamFollowers] = useState<Record<string, string[]>>({ 'prio-1': ['adam'], 'prio-2': ['amy'] })
 
   // Keep only Open & Pending followed conversations in Following (matching PRD §2)
@@ -306,6 +308,8 @@ export function PriorityPage({ onNavigateHome }: { onNavigateHome?: () => void }
                 setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, status: nextStatus } : c)))
               }
               people={PEOPLE}
+              tags={panelTags[selectedConv.id] ?? ['finance']}
+              onTagsChange={(t) => setPanelTags((p) => ({ ...p, [selectedConv.id]: t }))}
               followers={
                 <FollowersField
                   followers={[...(followedIds.includes(selectedConv.id) ? [ME] : []), ...(teamFollowers[selectedConv.id] ?? [])]}

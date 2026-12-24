@@ -187,6 +187,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
   // Who owns each conversation. Assignment and following never start or stop each other.
   const [assignees, setAssignees] = useState<Record<string, string>>({})
   const [coAssignees, setCoAssignees] = useState<Record<string, string>>({})
+  // The right panel's tags on each conversation. Every one starts with Finance.
+  const [panelTags, setPanelTags] = useState<Record<string, string[]>>({})
   const startAssignee = useMemo(() => Object.fromEntries(inboxes.flatMap((i) => i.conversations.map((c) => [c.id, c.assignee ?? 'adam']))), [inboxes])
   const assigneeOf = (id: string) => assignees[id] ?? startAssignee[id] ?? 'adam'
   // The conversations a view lists: Mine is yours, Unassigned has no owner. Every other view is empty in this prototype.
@@ -448,6 +450,8 @@ export function HomePage({ data = homeData, onNavChange }: { data?: HomeData; /*
           onAssigneeChange={(v) => selected && setAssignees((p) => ({ ...p, [selected]: v }))}
           coAssigneeValue={selected ? coAssigneeOf(selected) : NONE}
           onCoAssigneeChange={(v) => selected && setCoAssignees((p) => ({ ...p, [selected]: v }))}
+          tags={(selected && panelTags[selected]) || ['finance']}
+          onTagsChange={(t) => selected && setPanelTags((p) => ({ ...p, [selected]: t }))}
           otherInboxes={channel === 'email' ? otherInboxes : undefined}
           onOpenInbox={(label) => {
             // Go to that inbox, on the view that lists this email's copy (Mine or Unassigned), with the copy open.

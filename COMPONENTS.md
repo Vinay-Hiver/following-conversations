@@ -60,6 +60,7 @@ RightPanelSection | patterns/RightPanel |
 RightPanelTop | patterns/RightPanel | 
 SlackConversation | patterns/SlackConversation | The Slack conversation: a top bar with the customer and the Slack channel, the threa…
 StatusField | patterns/RightPanel | The Status field: pressing it opens Open, Pending and Closed, each with its status i…
+TagsField | patterns/RightPanel | The Tags field: the conversation's tags (each removable) and an "Add" chip.
 SubNav | patterns/SubNav | 
 
 ICONS: 200 names in ICONS.md (read only to pick one). `<Icon name="mailbox" size={16} />` from './icons'.

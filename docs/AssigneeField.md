@@ -4,7 +4,7 @@
 - `onChange?`: function
 - `people?`: Assignee[]
 - `label?`: string (default Assignee) — The name of the field.
-- `icon?`: "search" | "send" | "document" | "link" | "note" | "status" | "switch" | "timer" | "text" | "account" | "add"… (default assigned) — The icon before the name.
+- `icon?`: "search" | "send" | "document" | "link" | "note" | "status" | "switch" | "timer" | "toggle" | "text" | "accou… (default assigned) — The icon before the name.
 - `defaultValue?`: string — Which row starts selected when no value is given: a person's value, or none.
 
 ```tsx

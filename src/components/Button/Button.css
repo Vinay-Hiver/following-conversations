@@ -60,7 +60,6 @@
 }
 .hot-btn--ghost {
   --btn-bg-hover: var(--slateSurfaceSubtle100Hover);
-  --btn-fg-active: var(--primarySurfaceDefault);
 }
 .hot-btn--error {
   --btn-bg: var(--errorBorderDefault);
